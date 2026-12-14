@@ -189,9 +189,11 @@ test("取り消しが間に合わず古い予約が呼ばれても、終了通�
 
 test("予約が早く呼ばれた場合は終了せず、残りの分を待つ", () => {
   const time = new FakeTime();
-  // 予約を常に 1 秒早く呼ぶ仕組み。
+  // 1 秒より長い予約を 1 秒早く呼ぶ仕組み。
+  // 1 秒以下の予約まで早めると、遅延 0 の予約し直しが同じ時刻で繰り返され、テストが終わらなくなる。
   const early: Scheduler = {
-    schedule: (delayMs, callback) => time.schedule(Math.max(0, delayMs - 1000), callback),
+    schedule: (delayMs, callback) =>
+      time.schedule(delayMs > 1000 ? delayMs - 1000 : delayMs, callback),
     cancel: (handle) => time.cancel(handle),
   };
   let finishCount = 0;
