@@ -1,7 +1,31 @@
-# Quiq Timer ⏱️
+# Neon Timer ⏱️
 
-開いてすぐ「あと何分」を測れる、シンプルな単発タイマーです。起動すると数字のカードが並び、押したカードの時間で即スタート。好きな分・秒の指定もできます。
+ネオンの光と動きで「あと何分」を測る、近未来デザインの単発タイマー。
+時間リストから選んでタイマー画面へ。光るリングが減っていき、時間になるとアラームでお知らせする。
 
-現在は要件定義の段階です。初回の対応環境は未定です。
+デザインは NEON / SYNTH / STORM / VOID / 8BIT の 5 種類。
 
-[要件定義書（MVP）](docs/requirements.md)
+## 中身
+
+| フォルダ | 中身 |
+| --- | --- |
+| [`android/`](android/) | Android アプリ(Kotlin + Jetpack Compose)。Android Studio で開いてビルドする |
+| [`prototype/index.html`](prototype/index.html) | アプリの動きを確かめる試作(ブラウザで開く)。起動エフェクトなど最新の動きはここが基準 |
+| [`prototype/timer-page.html`](prototype/timer-page.html) | 最初に作った 1 画面のタイマー(デザイン 5 種の元) |
+| [`docs/requirements.md`](docs/requirements.md) | 要件定義 |
+| [`docs/screen-flow.md`](docs/screen-flow.md) | 画面遷移 |
+
+## 試作を動かす
+
+`prototype/index.html` をブラウザで開く。スマホなら Chrome の「ホーム画面に追加」でアイコンから開ける
+(ページを閉じている間はアラームが鳴らない)。
+
+## Android アプリをビルドする
+
+[`android/README.md`](android/README.md) を参照。Android Studio(Koala 以降)で `android/` を開いて ▶ Run。
+
+## 状態
+
+- 試作: 要件の機能と演出がひととおり動く
+- Android アプリ: 画面の流れ・リング・アラーム通知まで。試作にある演出の一部はまだ入っていない([要件定義の「Android 版に残っていること」](docs/requirements.md#android-版に残っていること))
+- Android アプリは、この環境ではビルドと実機確認ができていない

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Timer アプリ試作</title>
+<meta name="claude:search" content="A phone-sized working prototype of a neon countdown timer app. A time list with tabs for 1, 5 and 30 minute steps leads to a timer screen with a glowing gradient ring, minus, start and plus keys and a reset key; when time is up a notification banner drops in. Five looks: neon, synthwave, white storm, silver void and 8-bit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=Rajdhani:wght@600&family=Press+Start+2P&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#05040a;display:grid;place-items:center;font:15px/1.4 "M PLUS Rounded 1c",Rajdhani,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.phone{--bg:#030305;--tint:#170a2e;--pt:#1a1030;--panel:#0a0a10;--ink:#fff;--soft:#8c86a8;--a1:#1ee8ff;--a2:#8a5cff;--a3:#d25cff;--alert:#ff6fae;--key:#1c1530;--trk:#241b3e;--goink:#0b0816;--num:Orbitron,sans-serif;--cut:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);--cutb:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+ position:relative;width:min(400px,100vw);height:min(860px,100dvh);overflow:hidden;color:var(--ink);
+ background:linear-gradient(color-mix(in srgb,var(--a1) 5%,transparent) 1px,transparent 1px) 0 0/100% 4px,radial-gradient(ellipse at 50% 40%,var(--tint),var(--bg) 70%);transition:background .4s}
+@media (min-width:500px) and (min-height:700px){.phone{border-radius:44px;box-shadow:0 0 0 10px #15131c,0 0 0 11px #2a2738,0 30px 80px #000}}
+.phone[data-skin=synth]{--bg:#05020a;--tint:#2a0a2a;--pt:#2a0f2e;--panel:#120616;--soft:#b48aad;--a1:#ffb347;--a2:#ff4fa0;--a3:#9b4dff;--alert:#ffe066;--key:#2a1230;--trk:#3a1a40;--goink:#120616}
+.phone[data-skin=storm]{color-scheme:light;--bg:#cfd5de;--tint:#f4f7fb;--pt:#fff;--panel:#e9edf3;--ink:#1a2230;--soft:#5f6b7d;--a1:#00a6c8;--a2:#5f7cff;--a3:#8a5cff;--alert:#e83e7f;--key:#dde3ec;--trk:#cbd3df;--goink:#fff}
+.phone[data-skin=void]{--bg:#050608;--tint:#14181f;--pt:#171a20;--panel:#0b0c0f;--soft:#8a93a0;--a1:#f4f6fa;--a2:#9aa6b8;--a3:#4fd8ff;--alert:#4fd8ff;--key:#15181e;--trk:#262a33;--goink:#0b0c0f}
+.phone[data-skin=bit]{--bg:#000;--tint:#05040b;--pt:#0a0814;--panel:#0a0814;--soft:#aaa;--a1:#29e6ff;--a2:#c45cff;--a3:#ff77d0;--alert:#ff77d0;--key:#000;--trk:#1a1530;--goink:#000;--num:"Press Start 2P",monospace;--cut:none;--cutb:none}
+.bar{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 13px Rajdhani,sans-serif;color:var(--soft)}
+.screen{position:absolute;inset:34px 0 0;display:grid;place-items:center;padding:12px 16px 24px;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.screen.off{pointer-events:none;opacity:0}
+#list.off{transform:translateX(-30%)}#timer.off{transform:translateX(30%)}
+.panel{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:16px;padding:22px 18px;background:linear-gradient(170deg,var(--pt),var(--panel) 60%);clip-path:var(--cutb)}
+.panel::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--a2),transparent 45%) top/100% 2px no-repeat,linear-gradient(270deg,var(--a1),transparent 45%) bottom/100% 2px no-repeat}
+[data-skin=bit] .panel{box-shadow:inset 0 0 0 4px #000,inset 0 0 0 8px #fff;padding:28px 24px}
+[data-skin=bit] .panel::before{display:none}
+.hud{display:flex;justify-content:space-between;align-items:center;font:500 11px Orbitron,monospace;letter-spacing:.22em;color:var(--soft);min-height:36px}
+[data-skin=bit] .hud{font:9px "Press Start 2P",monospace;letter-spacing:0}
+.hud b{font-weight:500;color:var(--a1);text-shadow:0 0 8px var(--a1)}
+.hud .tap{padding:8px 4px;color:var(--a1)}
+.dots{display:flex;gap:6px;padding:10px}.dots i{width:7px;height:7px;transform:rotate(45deg);background:var(--trk)}.dots i.on{background:var(--a2);box-shadow:0 0 8px var(--a2)}
+[data-skin=bit] .dots i{transform:none}
+.k{position:relative;display:grid;place-items:center;min-height:56px;background:var(--key);clip-path:var(--cut);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a1) 35%,transparent);transition:transform .12s cubic-bezier(.3,1.7,.5,1),filter .12s;user-select:none}
+.k:active,.k.prs{transform:scale(.92);filter:brightness(1.5);transition-duration:.04s}
+.k:disabled{opacity:.35}
+[data-skin=bit] .k{box-shadow:inset 0 0 0 3px #fff}
+[data-skin=bit] .k:active,[data-skin=bit] .k.prs{transform:translate(3px,3px);filter:invert(1)}
+</style>
+<div class="phone" id="phone" data-skin="neon">
+  <div class="bar"><span id="clk">2:14</span><span>▮▮▮ 5G 87%</span></div>
+
+  <style>
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tab{min-height:46px;font-weight:800;font-size:14px;color:var(--a1)}
+  .tab[aria-selected=true]{background:linear-gradient(110deg,var(--a1),var(--a2) 60%,var(--a3));color:var(--goink);box-shadow:none}
+  .pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -4px}
+  .pages::-webkit-scrollbar{display:none}
+  .page{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:2px 4px 8px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+  .row{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 18px;font-size:19px;font-weight:800;text-align:left}
+  .row span{color:var(--a1);font-size:14px;text-shadow:0 0 8px var(--a1)}
+  .row.cur{box-shadow:inset 0 0 0 2px var(--a2),0 0 14px color-mix(in srgb,var(--a2) 40%,transparent)}
+  </style>
+  <section class="screen" id="list">
+    <div class="panel">
+      <div class="hud"><span>SELECT TIME</span><button class="tap" id="skinL">◆ NEON</button></div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="pages" id="pages"></div>
+    </div>
+  </section>
+
+  <style>
+  .dial{position:relative;width:min(270px,62vw,38dvh);aspect-ratio:1;margin:0 auto}
+  .dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  #arc{transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 4px var(--a2)) drop-shadow(0 0 14px var(--a2))}
+  .spin{transform-origin:60px 60px;animation:spin 12s linear infinite}
+  [data-skin=bit] .spin{animation-timing-function:steps(12)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .face{position:absolute;inset:0;display:grid;place-items:center}
+  #time{font:800 clamp(34px,11vw,48px)/1 var(--num);font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 4px color-mix(in srgb,var(--ink) 60%,transparent),0 0 14px var(--a1),0 0 30px var(--a2)}
+  [data-skin=bit] #time{font-size:26px;text-shadow:4px 4px 0 #000}
+  [data-skin=storm] #time{text-shadow:0 0 14px color-mix(in srgb,var(--a1) 45%,transparent)}
+  .done #time{color:var(--alert);text-shadow:0 0 14px var(--alert);animation:blink .8s steps(2) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .ctl{display:grid;grid-template-columns:64px 1fr 64px;gap:10px}
+  .ctl .k{font:800 28px Orbitron,monospace;color:var(--a1);text-shadow:0 0 10px var(--a1)}
+  #go{font:800 16px Orbitron,monospace;letter-spacing:.14em;color:var(--goink);background:linear-gradient(110deg,var(--a1),var(--a2) 60%,var(--a3));box-shadow:none;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--a2) 60%,transparent))}
+  #go.on{background:var(--key);color:var(--a1);box-shadow:inset 0 0 0 1px var(--a1)}
+  #rs{min-height:48px;font:500 13px Orbitron,monospace;letter-spacing:.3em;color:var(--a3)}
+  [data-skin=bit] .ctl .k,[data-skin=bit] #go,[data-skin=bit] #rs{font-family:"Press Start 2P",monospace;letter-spacing:0;text-shadow:none;font-size:14px}
+  [data-skin=bit] #go{background:#fff;color:#000;filter:none}
+  .tpanel{justify-content:space-between}
+  /* ネオン管ボタン: 光る細い管の輪郭、内側にも光、ときどきジジッと瞬く */
+  .tube{clip-path:none;border-radius:14px;background:color-mix(in srgb,var(--a1) 6%,transparent);box-shadow:0 0 0 2px var(--a1),0 0 10px var(--a1),0 0 28px color-mix(in srgb,var(--a1) 60%,transparent),inset 0 0 14px color-mix(in srgb,var(--a1) 45%,transparent);animation:buzz 7s infinite}
+  .tube:active,.tube.prs{background:color-mix(in srgb,var(--a1) 32%,transparent);filter:brightness(1.5)}
+  #go.tube{background:linear-gradient(110deg,color-mix(in srgb,var(--a1) 16%,transparent),color-mix(in srgb,var(--a3) 20%,transparent));color:#fff;text-shadow:0 0 6px #fff,0 0 14px var(--a2),0 0 30px var(--a2);filter:none;box-shadow:0 0 0 2px var(--a2),0 0 12px var(--a2),0 0 34px color-mix(in srgb,var(--a3) 70%,transparent),inset 0 0 18px color-mix(in srgb,var(--a2) 60%,transparent);animation-delay:-2.3s}
+  #go.tube.on{background:color-mix(in srgb,var(--a1) 8%,transparent);color:var(--a1);text-shadow:0 0 10px var(--a1)}
+  #go.tube:active,#go.tube.prs{background:color-mix(in srgb,var(--a2) 40%,transparent);filter:brightness(1.4)}
+  #rs.tube{--a1:var(--a3);color:var(--a3);text-shadow:0 0 8px var(--a3);animation-delay:-4.1s}
+  #plus.tube{animation-delay:-5.2s}
+  .k.tube:disabled{animation:none;opacity:.3}
+  /* ± で目盛りがダイヤルのようにカチッと回り、数字とリングが小さく弾む */
+  #ticks{transform-origin:60px 60px;transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
+  .nudge #time{animation:nudge .28s cubic-bezier(.3,1.8,.5,1)}
+  .nudge #arc{animation:arcpop .3s ease-out}
+  @keyframes nudge{0%{transform:scale(1.14)}100%{transform:none}}
+  @keyframes arcpop{0%{stroke-width:10}100%{stroke-width:7}}
+  [data-skin=storm] .tube{background:#fff}
+  /* STORM(白い背景)では、白い文字が見えなくなるので濃い色の文字にする */
+  [data-skin=storm] .ctl .k{color:#007a96;text-shadow:0 0 8px color-mix(in srgb,var(--a1) 45%,transparent)}
+  [data-skin=storm] #go.tube{background:linear-gradient(110deg,color-mix(in srgb,var(--a1) 22%,#fff),color-mix(in srgb,var(--a3) 26%,#fff));color:#2a2380;text-shadow:0 0 10px color-mix(in srgb,var(--a2) 45%,transparent)}
+  [data-skin=storm] #go.tube.on{background:#fff;color:#007a96}
+  [data-skin=storm] #rs.tube{color:#6a3fd6}
+  /* 鳴っている間はリングがボタンになる。触れると止まる */
+  #hint{position:absolute;left:0;right:0;top:64%;text-align:center;font:800 12px "M PLUS Rounded 1c",sans-serif;letter-spacing:.1em;color:var(--alert);text-shadow:0 0 8px var(--alert);opacity:0;pointer-events:none}
+  .ringing #hint{opacity:1;animation:blink 1s steps(2) infinite}
+  .ringing .dial{cursor:pointer}
+  [data-skin=bit] .tube,[data-skin=bit] #go.tube,[data-skin=bit] #rs.tube{border-radius:0;animation:none;background:#000;box-shadow:inset 0 0 0 3px #fff;text-shadow:none}
+  [data-skin=bit] #go.tube{background:#fff;color:#000}
+  @keyframes buzz{0%,91%,100%{opacity:1}92%{opacity:.5}93%{opacity:1}95%{opacity:.7}96%{opacity:1}}
+  /* 時間切れのエフェクト: 警告色の光の輪がくり返し広がり、画面が赤みに点滅して揺れる */
+  .alarm .r1,.alarm .r2{border-color:var(--alert);box-shadow:0 0 22px var(--alert),inset 0 0 22px var(--alert)}
+  .alarm .r1{animation:wave 1s ease-out 3}
+  .alarm .r2{animation:wave 1s .5s ease-out 3}
+  .alarm .fl{background:radial-gradient(circle,color-mix(in srgb,var(--alert) 60%,transparent),transparent 62%);animation:flash .5s ease-out 6}
+  .alarm .sp b{background:var(--alert);box-shadow:0 0 10px var(--alert);animation:spark .9s cubic-bezier(.1,.8,.3,1) 3}
+  .panel.siren{animation:shake .32s 3}
+  .panel.siren::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--alert) 35%,transparent),transparent 70%);animation:flash .6s ease-out 5}
+  /* スタート時の起動エフェクト: 光の輪が2重に広がり、火花が飛び、数字が弾み、画面が一瞬揺れる */
+  .fx{position:absolute;inset:0;pointer-events:none}
+  .fx i{position:absolute;inset:8%;border-radius:50%;opacity:0}
+  .fx .r1{border:3px solid var(--a1);box-shadow:0 0 22px var(--a1),inset 0 0 22px var(--a1)}
+  .fx .r2{border:2px solid var(--a3);box-shadow:0 0 18px var(--a3)}
+  .fx .fl{inset:-10%;background:radial-gradient(circle,color-mix(in srgb,var(--a1) 55%,transparent),transparent 62%)}
+  [data-skin=bit] .fx i{border-radius:0}
+  .fx .sp b{position:absolute;left:50%;top:50%;width:3px;height:18px;margin:-9px -1.5px;border-radius:2px;background:var(--a1);box-shadow:0 0 10px var(--a1);opacity:0}
+  .fx .sp b:nth-child(even){background:var(--a3);box-shadow:0 0 10px var(--a3)}
+  .boot .r1{animation:wave .75s ease-out}
+  .boot .r2{animation:wave .95s .12s ease-out}
+  .boot .fl{animation:flash .55s ease-out}
+  .boot .sp b{animation:spark .7s cubic-bezier(.1,.8,.3,1)}
+  .boot #time{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+  .shake{animation:shake .32s}
+  @keyframes wave{0%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(1.75)}}
+  @keyframes flash{0%{opacity:1}100%{opacity:0}}
+  @keyframes spark{0%{opacity:1;transform:rotate(var(--r)) translateY(-50px) scaleY(.4)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--r)) translateY(-175px) scaleY(1.4)}}
+  @keyframes pop{0%{transform:scale(1.4);filter:brightness(2.2) blur(1px)}30%{transform:scale(.9) skewX(-8deg)}60%{transform:scale(1.05) skewX(4deg)}100%{transform:none;filter:none}}
+  @keyframes shake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-1px)}60%{transform:translate(-2px,0)}80%{transform:translate(2px,1px)}}
+  </style>
+  <section class="screen off" id="timer">
+    <div class="panel tpanel" id="tp">
+      <div class="hud"><button class="tap" id="back" aria-label="時間リストへ戻る">‹ NEON</button><button class="dots" id="dots" aria-label="デザインを切り替え"></button><b id="led">● STBY</b></div>
+      <div class="dial">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="s1"/><stop offset=".55" id="s2"/><stop offset="1" id="s3"/></linearGradient></defs>
+          <g id="ticks"></g>
+          <circle id="trk" cx="60" cy="60" r="48" fill="none" stroke-width="7"/>
+          <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round"/>
+          <g id="blocks"></g>
+          <g class="spin"><circle cx="60" cy="60" r="38" fill="none" id="dash" stroke-width=".8" stroke-dasharray="7 3"/></g>
+        </svg>
+        <div class="fx" aria-hidden="true"><i class="fl"></i><i class="r1"></i><i class="r2"></i><div class="sp" id="sp"></div></div>
+        <div class="face"><div id="time" role="timer">3:00</div></div>
+        <div id="hint">タッチで停止</div>
+      </div>
+      <div style="display:grid;gap:10px">
+        <div class="ctl"><button class="k tube" id="minus" aria-label="1分減らす">−</button><button class="k tube" id="go">▶ START</button><button class="k tube" id="plus" aria-label="1分増やす">+</button></div>
+        <button class="k tube" id="rs">RESET</button>
+      </div>
+    </div>
+  </section>
+
+  <style>
+  .note{position:absolute;left:12px;right:12px;top:-120px;z-index:5;display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:20px;background:color-mix(in srgb,#1b1b24 92%,transparent);color:#fff;box-shadow:0 10px 30px #0009;transition:top .4s cubic-bezier(.2,.9,.2,1.2);text-align:left;width:auto}
+  .note.show{top:44px}
+  .note i{width:40px;height:40px;border-radius:12px;flex:none;background:radial-gradient(circle,#0b0816 38%,transparent 40%),conic-gradient(#1ee8ff,#8a5cff,#d25cff,#1ee8ff)}
+  .note small{display:block;color:#aaa;font-size:12px}
+  </style>
+  <button class="note" id="note"><i></i><span><small>Neon Timer ・ 今</small><b>時間です</b><br><small>タイマーが終わりました</small></span></button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const SKINS = [["neon", "NEON"], ["synth", "SYNTH"], ["storm", "STORM"], ["void", "VOID"], ["bit", "8BIT"]];
+const STEPS = [[1, 1, 60], [5, 5, 120], [30, 30, 600]];
+const MIN = 60000;
+const load = () => { try { return JSON.parse(localStorage.getItem("neonTimerApp")) || {}; } catch (e) { return {}; } };
+let S = Object.assign({ total: 3, end: 0, paused: 0, skin: 0, screen: "list" }, load());
+const save = () => { try { localStorage.setItem("neonTimerApp", JSON.stringify(S)); } catch (e) {} };
+let ac = null, alerted = false;
+
+const label = m => m < 60 ? m + "分" : m % 60 ? Math.floor(m / 60) + "時間" + (m % 60) + "分" : m / 60 + "時間";
+const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+$("tabs").innerHTML = STEPS.map(([st], i) => `<button class="k tab" role="tab" data-i="${i}">${st}分ごと</button>`).join("");
+$("pages").innerHTML = STEPS.map(([st, a, b]) => `<div class="page">${Array.from({ length: (b - a) / st + 1 }, (_, j) => a + j * st).map(m => `<button class="k row" data-m="${m}">${label(m)}<span>▶</span></button>`).join("")}</div>`).join("");
+$("ticks").innerHTML = Array.from({ length: 60 }, (_, i) => { const a = i * 6 * Math.PI / 180, r1 = 59, r0 = i % 5 ? 56.5 : 54; return `<line x1="${60 + r0 * Math.cos(a)}" y1="${60 + r0 * Math.sin(a)}" x2="${60 + r1 * Math.cos(a)}" y2="${60 + r1 * Math.sin(a)}" stroke="var(--soft)" stroke-opacity=".55" stroke-width=".6"/>`; }).join("");
+$("blocks").innerHTML = Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * Math.PI; return `<rect x="${60 + 48 * Math.cos(a) - 3.5}" y="${60 + 48 * Math.sin(a) - 3.5}" width="7" height="7"/>`; }).join("");
+$("sp").innerHTML = Array.from({ length: 16 }, (_, i) => `<b style="--r:${i * 22.5}deg"></b>`).join("");
+const C = 2 * Math.PI * 48;
+$("arc").style.strokeDasharray = C;
+
+function skin() {
+  const [k, n] = SKINS[S.skin % 5], cs = () => getComputedStyle($("phone"));
+  $("phone").dataset.skin = k;
+  $("skinL").textContent = "◆ " + n; $("back").textContent = "‹ " + n;
+  $("dots").innerHTML = SKINS.map((_, i) => `<i class="${i === S.skin ? "on" : ""}"></i>`).join("");
+  const v = cs();
+  ["s1", "s2", "s3"].forEach((id, i) => $(id).setAttribute("stop-color", v.getPropertyValue("--a" + (i + 1)).trim()));
+  $("trk").setAttribute("stroke", v.getPropertyValue("--trk").trim());
+  $("dash").setAttribute("stroke", v.getPropertyValue("--a2").trim());
+  const bit = k === "bit";
+  $("arc").style.display = $("trk").style.display = bit ? "none" : "";
+  $("blocks").style.display = bit ? "" : "none";
+  save();
+}
+const nextSkin = () => { S.skin = (S.skin + 1) % 5; skin(); };
+
+function show(name) {
+  S.screen = name; save();
+  $("list").classList.toggle("off", name !== "list");
+  $("timer").classList.toggle("off", name !== "timer");
+  if (name === "list") markList();
+}
+function markList() {
+  document.querySelectorAll(".row").forEach(b => b.classList.toggle("cur", +b.dataset.m === S.total));
+}
+function setTab(i, scroll) {
+  document.querySelectorAll(".tab").forEach((t, j) => t.setAttribute("aria-selected", j === i));
+  if (scroll) $("pages").scrollTo({ left: i * $("pages").clientWidth, behavior: "smooth" });
+}
+
+function beep() {
+  try {
+    ac = ac || new AudioContext();
+    const t = ac.currentTime;
+    for (let n = 0; n < 6; n++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = n % 2 ? 1320 : 990; g.gain.setValueAtTime(.0001, t + n * .22); g.gain.exponentialRampToValueAtTime(.1, t + n * .22 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + n * .22 + .18); o.connect(g).connect(ac.destination); o.start(t + n * .22); o.stop(t + n * .22 + .2); }
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+}
+// 起動エフェクト: 光の輪・火花・数字の弾み・揺れ、リングが一気にチャージされる演出、上がっていく起動音と短い振動
+function boot() {
+  const dial = document.querySelector(".dial"), tp = $("tp"), arc = $("arc");
+  dial.classList.remove("boot"); tp.classList.remove("shake"); void dial.offsetWidth;
+  dial.classList.add("boot"); tp.classList.add("shake");
+  setTimeout(() => { dial.classList.remove("boot"); tp.classList.remove("shake"); }, 1100);
+  arc.style.transition = "none"; arc.style.strokeDashoffset = C;
+  requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.transition = "stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)"; draw(); }));
+  setTimeout(() => { arc.style.transition = ""; }, 900);
+  try {
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(1400, t + .28);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.08, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .32);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .34);
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([20, 40, 35]); } catch (e) {}
+}
+// 時間切れ: 止めるまで(最長1分)アラーム音と振動をくり返す。リングに触れる・どのボタンを押す・通知を押すで止まる
+let ringer = null, ringStop = null;
+function ring() {
+  stopRing();
+  $("tp").classList.add("ringing");
+  $("note").classList.add("show");
+  beep(); alarm();
+  ringer = setInterval(beep, 1600);
+  ringStop = setTimeout(stopRing, 60000);
+}
+function stopRing() {
+  clearInterval(ringer); clearTimeout(ringStop); ringer = ringStop = null;
+  try { navigator.vibrate && navigator.vibrate(0); } catch (e) {}
+  $("tp").classList.remove("ringing");
+  $("note").classList.remove("show");
+}
+// 時間切れのエフェクト(約3秒)
+function alarm() {
+  const dial = document.querySelector(".dial"), tp = $("tp");
+  dial.classList.remove("alarm", "boot"); tp.classList.remove("siren"); void dial.offsetWidth;
+  dial.classList.add("alarm"); tp.classList.add("siren");
+  setTimeout(() => { dial.classList.remove("alarm"); tp.classList.remove("siren"); }, 3200);
+}
+function go() {
+  try { ac = ac || new AudioContext(); ac.resume(); } catch (e) {}
+  const t = Date.now();
+  $("note").classList.remove("show");
+  if (S.end > t) { S.paused = S.end - t; S.end = 0; save(); draw(); return; }
+  S.end = t + (S.end === 0 && S.paused > 0 ? S.paused : S.total * MIN); S.paused = 0; alerted = false;
+  save(); draw(); boot();
+}
+function reset() { S.end = 0; S.paused = 0; $("note").classList.remove("show"); save(); draw(); }
+// ± : 1分ずつ増減。目盛りが増やす方向(時計回り)・減らす方向に6度ずつ回り、「ポン」と鳴る(+は高め、−は低め)
+let knob = 0;
+function pon(by) {
+  try {
+    ac = ac || new AudioContext(); ac.resume();
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = by > 0 ? 880 : 587;
+    o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + .06);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .22);
+  } catch (e) {}
+}
+function add(by) {
+  if (S.end > Date.now()) return;
+  const before = S.total;
+  S.total = Math.min(600, Math.max(1, S.total + by)); S.end = 0; S.paused = 0; save(); draw();
+  if (S.total === before) return;
+  knob += by * 6;
+  $("ticks").style.transform = `rotate(${knob}deg)`;
+  const dial = document.querySelector(".dial");
+  dial.classList.remove("nudge"); void dial.offsetWidth; dial.classList.add("nudge");
+  pon(by);
+}
+
+function draw() {
+  const now = Date.now(), full = S.total * MIN, on = S.end > now, done = S.end > 0 && !on, paused = !on && !done && S.paused > 0;
+  const left = on ? S.end - now : done ? 0 : paused ? S.paused : full, frac = done ? 1 : Math.max(0, Math.min(1, left / full));
+  $("time").textContent = clock(left);
+  $("tp").classList.toggle("done", done);
+  $("arc").style.strokeDashoffset = C * (1 - frac);
+  $("arc").setAttribute("stroke", done ? getComputedStyle($("phone")).getPropertyValue("--alert").trim() : "url(#gr)");
+  const lit = Math.ceil(frac * 28 - 1e-6), v = getComputedStyle($("phone"));
+  [...$("blocks").children].forEach((r, i) => r.setAttribute("fill", i < lit ? (done ? v.getPropertyValue("--alert") : i < 14 ? v.getPropertyValue("--a1") : v.getPropertyValue("--a2")).trim() : v.getPropertyValue("--trk").trim()));
+  $("go").textContent = on ? "❚❚ PAUSE" : done ? "↻ AGAIN" : paused ? "▶ RESUME" : "▶ START";
+  $("go").classList.toggle("on", on);
+  $("led").textContent = "● " + (on ? "RUN" : done ? "ALERT" : paused ? "HOLD" : "STBY");
+  $("minus").disabled = on || S.total <= 1; $("plus").disabled = on || S.total >= 600;
+  document.title = (on ? "▶ " : "") + clock(left) + " – Neon Timer";
+  if (done && !alerted) { alerted = true; ring(); }
+}
+
+// 押した感: 指が触れた瞬間に沈ませて、軽く震わせる
+document.addEventListener("pointerdown", e => { const k = e.target.closest(".k"); if (!k || k.disabled) return; k.classList.add("prs"); try { navigator.vibrate && navigator.vibrate(10); } catch (x) {} });
+["pointerup", "pointercancel", "pointerleave"].forEach(t => document.addEventListener(t, () => setTimeout(() => document.querySelectorAll(".prs").forEach(k => k.classList.remove("prs")), 90), true));
+
+$("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (t) setTab(+t.dataset.i, true); });
+$("pages").addEventListener("scroll", () => setTab(Math.round($("pages").scrollLeft / $("pages").clientWidth), false), { passive: true });
+$("pages").addEventListener("click", e => { const r = e.target.closest(".row"); if (!r) return; S.total = +r.dataset.m; S.end = 0; S.paused = 0; save(); draw(); show("timer"); });
+$("skinL").addEventListener("click", nextSkin); $("dots").addEventListener("click", nextSkin);
+$("back").addEventListener("click", () => show("list"));
+$("go").addEventListener("click", go); $("rs").addEventListener("click", reset);
+$("minus").addEventListener("click", () => add(-1)); $("plus").addEventListener("click", () => add(1));
+$("note").addEventListener("click", () => { stopRing(); show("timer"); });
+document.querySelector(".dial").addEventListener("click", () => { if (ringer) stopRing(); });
+["go", "rs", "minus", "plus"].forEach(id => $(id).addEventListener("pointerdown", () => { if (ringer) stopRing(); }));
+addEventListener("keydown", e => { if (e.key === "Escape" && S.screen === "timer") show("list"); });
+
+const tick = () => { const d = new Date(); $("clk").textContent = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); draw(); };
+skin(); setTab(0, false); markList();
+alerted = S.end > 0 && S.end <= Date.now();
+show(S.end > 0 || S.paused > 0 ? "timer" : S.screen === "timer" ? "timer" : "list");
+tick(); setInterval(tick, 200);
+}
+</script>
+</body>
+</html>
