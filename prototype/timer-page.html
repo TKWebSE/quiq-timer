@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>タイマー</title>
+<meta name="claude:search" content="A compact near-future countdown timer that starts at 3 minutes, styled like a gaming phone HUD. A segmented gradient neon ring with tick marks surrounds glowing digits on an angular panel; minus and plus buttons change the time by one minute, with start and reset below. Tapping the header switches between four looks: cyan-purple neon, synthwave sunset, white storm and silver void, and an 8-bit retro game look: a black menu window with a white pixel border, pixel font and a ring of square blocks that go out as time passes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=Rajdhani:wght@600&family=Press+Start+2P&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#030305;--tint:#170a2e;--pt:#1a1030;--panel:#0a0a10;--ink:#fff;--soft:#6f7a8c;--a1:#1ee8ff;--a2:#8a5cff;--a3:#d25cff;--alert:#ff6fae;--btn:#fff;--trk:#ffffff14;--tk:#ffffff22}
+[data-skin=synth]{--tint:#2a0a2a;--pt:#2a0f2e;--panel:#120616;--soft:#9a6f95;--a1:#ffb347;--a2:#ff4fa0;--a3:#9b4dff;--alert:#ffe066}
+[data-skin=storm]{color-scheme:light;--bg:#cfd5de;--tint:#f4f7fb;--pt:#ffffff;--panel:#e9edf3;--ink:#1a2230;--soft:#7c8798;--a1:#00b4d8;--a2:#5f7cff;--a3:#8a5cff;--alert:#ff4f8b;--trk:#1a223014;--tk:#1a223026}
+[data-skin=bit]{--bg:#000;--tint:#000;--pt:#000;--panel:#000;--ink:#fff;--soft:#aaa;--a1:#29e6ff;--a2:#c45cff;--a3:#ff77d0;--alert:#ff77d0;--trk:#222;--tk:#444}
+[data-skin=void]{--tint:#14181f;--pt:#171a20;--panel:#0b0c0f;--soft:#7d848f;--a1:#f4f6fa;--a2:#9aa6b8;--a3:#4fd8ff;--alert:#4fd8ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:15px/1.4 Rajdhani,"Hiragino Sans",system-ui,sans-serif;display:grid;place-items:center;overflow-x:clip;transition:background .4s;
+background:linear-gradient(color-mix(in srgb,var(--a1) 5%,transparent) 1px,transparent 1px) 0 0/100% 4px,radial-gradient(ellipse at 50% 35%,var(--tint),var(--bg) 65%)}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{position:relative;width:min(320px,calc(100% - 24px));padding:22px 18px 18px;display:grid;gap:14px;justify-items:center;
+background:linear-gradient(160deg,var(--pt),var(--panel) 60%);clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)}
+main::before{content:"";position:absolute;inset:0;pointer-events:none;
+background:linear-gradient(90deg,var(--a2),transparent 45%) top/100% 2px no-repeat,linear-gradient(270deg,var(--a1),transparent 45%) bottom/100% 2px no-repeat}
+.hud{width:100%;display:flex;justify-content:space-between;align-items:center;font:500 10px Orbitron,sans-serif;letter-spacing:.2em;color:var(--soft);min-height:32px;padding:0 2px}
+.hud:hover{color:var(--ink)}
+.hud b{color:var(--a1);font-weight:500;text-shadow:0 0 6px var(--a1)}
+.dots{display:flex;gap:5px}.dots i{width:6px;height:6px;transform:rotate(45deg);background:var(--trk);outline:1px solid var(--tk)}.dots i.on{background:var(--a2);box-shadow:0 0 6px var(--a2)}
+.dial{position:relative;width:min(210px,62vw);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.dial circle{fill:none}
+#tk{stroke:var(--tk);stroke-width:4;stroke-dasharray:1 5.28}
+#trk{stroke:var(--trk);stroke-width:7}
+#arc{stroke-width:7;transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 3px var(--a2)) drop-shadow(0 0 9px color-mix(in srgb,var(--a2) 65%,transparent))}
+#in{stroke:color-mix(in srgb,var(--a2) 40%,transparent);stroke-width:1;stroke-dasharray:14 6}
+.spin{animation:spin 12s linear infinite;transform-origin:60px 60px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.face{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:6px}
+#time{font:800 46px/1 Orbitron,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 3px color-mix(in srgb,var(--ink) 60%,transparent),0 0 10px var(--a1),0 0 24px var(--a2)}
+[data-skin=storm] #time{text-shadow:0 0 12px color-mix(in srgb,var(--a1) 45%,transparent)}
+#state{font:500 10px Orbitron,sans-serif;letter-spacing:.3em;color:var(--a1);text-shadow:0 0 6px var(--a1)}
+.done #time{text-shadow:0 0 3px #fff,0 0 10px var(--alert),0 0 22px var(--alert);animation:blink .8s steps(2) infinite}
+.done #state{color:var(--alert);text-shadow:0 0 6px var(--alert)}
+@keyframes blink{50%{opacity:.3}}
+.ctl{display:grid;grid-template-columns:60px minmax(0,1fr) 60px;gap:8px;width:100%}
+.cut{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);min-height:60px;transition:transform .12s cubic-bezier(.3,1.6,.5,1),background .15s,filter .15s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.adj{font:800 26px Orbitron,sans-serif;color:var(--a1);background:color-mix(in srgb,var(--a1) 9%,transparent);text-shadow:0 0 8px var(--a1)}
+.adj:hover{background:color-mix(in srgb,var(--a1) 18%,transparent)}
+#go{font:800 17px Orbitron,sans-serif;letter-spacing:.15em;color:var(--btn);background:linear-gradient(110deg,var(--a1),var(--a2) 60%,var(--a3));text-shadow:0 0 6px #0004;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--a2) 55%,transparent))}
+#go:hover{filter:drop-shadow(0 0 16px var(--a2))}
+#go.on{background:linear-gradient(110deg,color-mix(in srgb,var(--a1) 12%,transparent),color-mix(in srgb,var(--a2) 20%,transparent));color:var(--a1);text-shadow:0 0 8px var(--a1)}
+[data-skin=void] #go{color:#0b0c0f;text-shadow:none}[data-skin=void] #go.on{color:var(--a1)}
+#rs{width:100%;min-height:46px;font:500 12px Orbitron,sans-serif;letter-spacing:.25em;color:var(--a3);background:color-mix(in srgb,var(--a3) 12%,transparent);text-shadow:0 0 8px color-mix(in srgb,var(--a3) 70%,transparent)}
+#rs:hover{background:color-mix(in srgb,var(--a3) 20%,transparent)}
+#rs:active,#rs.prs{background:color-mix(in srgb,var(--a3) 45%,transparent);color:var(--ink)}
+.cut:active,.cut.prs{transform:scale(.92);filter:brightness(1.45);transition-duration:.04s}
+#go:active,#go.prs{filter:brightness(1.45) drop-shadow(0 0 22px var(--a2))}
+.hud:active{transform:scale(.97)}
+.busy .adj{opacity:.25;pointer-events:none}
+
+[data-skin=bit] body{background:#05040b}
+[data-skin=bit] main{clip-path:none;background:#0a0814;box-shadow:inset 0 0 0 4px #000,inset 0 0 0 8px #fff;padding:26px 24px 24px}
+[data-skin=bit] main::before{display:none}
+[data-skin=bit] .hud,[data-skin=bit] #state,[data-skin=bit] #rs,[data-skin=bit] #go,[data-skin=bit] .adj,[data-skin=bit] #time{font-family:"Press Start 2P",DotGothic16,monospace;text-shadow:none;letter-spacing:0}
+[data-skin=bit] .hud{font-size:9px;color:#fff}[data-skin=bit] .hud b{color:var(--a1);text-shadow:none}
+[data-skin=bit] .dots i{transform:none;outline:0;background:#333}[data-skin=bit] .dots i.on{background:#fff;box-shadow:none}
+[data-skin=bit] .dial svg{display:none}
+[data-skin=bit] #blk{display:block}
+[data-skin=bit] #time{font-size:26px;line-height:1;color:#fff}
+[data-skin=bit] #state{font-size:8px;color:var(--a1)}
+[data-skin=bit] .cut{clip-path:none;background:#000;color:#fff;filter:none;transition:none;box-shadow:inset 0 0 0 3px #fff}
+[data-skin=bit] .cut:hover{color:var(--a1);box-shadow:inset 0 0 0 3px var(--a1)}
+[data-skin=bit] .cut:active,[data-skin=bit] .cut.prs{background:#fff;color:#000;transform:translate(3px,3px);filter:none}
+[data-skin=bit] .adj{font-size:16px}
+[data-skin=bit] #go{font-size:12px;background:#000;filter:none}
+[data-skin=bit] #go:active,[data-skin=bit] #go.prs{background:#fff;color:#000;filter:none}
+[data-skin=bit] #go::before{content:"▶ ";animation:blink 1s steps(2) infinite}
+[data-skin=bit] #go.on{background:#000;color:var(--a2);box-shadow:inset 0 0 0 3px var(--a2)}
+[data-skin=bit] #rs{font-size:9px;color:var(--a3);background:#000;box-shadow:inset 0 0 0 3px var(--a3)}
+[data-skin=bit] #rs:active,[data-skin=bit] #rs.prs{background:var(--a3);color:#000}
+[data-skin=bit] .done #time{color:var(--a3)}
+#blk{display:none;position:absolute;inset:0}
+#blk i{position:absolute;width:12px;height:12px;margin:-6px;background:#1a1530}
+#blk i.on{background:var(--c)}
+[data-skin=bit] .done #blk i.on,[data-skin=bit] .done #blk i{background:var(--a3)}
+</style>
+<main id="app">
+  <button class="hud" id="skin" aria-label="デザインを切り替え"><span id="sk">NEON</span><span class="dots" id="dots"></span><b id="led">● STBY</b></button>
+  <div class="dial">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1ee8ff"/><stop offset=".55" stop-color="#8a5cff"/><stop offset="1" stop-color="#d25cff"/></linearGradient></defs>
+      <circle id="tk" cx="60" cy="60" r="58"/>
+      <circle id="trk" cx="60" cy="60" r="51"/><circle id="arc" cx="60" cy="60" r="51" stroke="url(#gr)"/>
+      <g class="spin"><circle id="in" cx="60" cy="60" r="44"/></g>
+    </svg>
+    <div id="blk"></div>
+    <div class="face"><div id="time" role="timer">3:00</div><div id="state">READY</div></div>
+  </div>
+  <div class="ctl"><button class="adj cut" data-d="-60" aria-label="1分減らす">−</button><button id="go" class="cut" title="Space">START</button><button class="adj cut" data-d="60" aria-label="1分増やす">+</button></div>
+  <button id="rs" class="cut" title="R" aria-label="リセット">RESET</button>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),C=2*Math.PI*51,arc=$('arc'),app=$('app'),go=$('go');
+arc.style.strokeDasharray=C;
+const N=28;$('blk').innerHTML=Array.from({length:N},(_,i)=>{const t=i/N*2*Math.PI-Math.PI/2;return `<i style="--c:color-mix(in srgb,#29e6ff ${(100-i/(N-1)*100).toFixed(0)}%,#c45cff);left:${(50+46*Math.cos(t)).toFixed(2)}%;top:${(50+46*Math.sin(t)).toFixed(2)}%"></i>`}).join('');const bl=[...$('blk').children];
+const skins=[['neon','NEON'],['synth','SYNTH'],['storm','STORM'],['void','VOID'],['bit','8BIT']];
+let si=0;try{si=Math.max(0,skins.findIndex(k=>k[0]===localStorage.getItem('timerSkin')))}catch(e){}
+function skin(){const[k,n]=skins[si];document.documentElement.dataset.skin=k;$('sk').textContent=n;$('dots').innerHTML=skins.map((_,i)=>`<i class="${i===si?'on':''}"></i>`).join('');const cs=getComputedStyle(document.documentElement);document.querySelectorAll('#gr stop').forEach((e,i)=>e.setAttribute('stop-color',cs.getPropertyValue('--a'+(i+1)).trim()||'#1ee8ff'));try{localStorage.setItem('timerSkin',k)}catch(e){}}
+$('skin').addEventListener('click',()=>{si=(si+1)%skins.length;skin()});
+let total=180,remain=180,end=0,tick=null,ac=null;
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60),r=s%60;return m>=60?`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}:${String(r).padStart(2,'0')}`:`${m}:${String(r).padStart(2,'0')}`};
+const st=(t,l)=>{$('state').textContent=t;$('led').textContent='● '+l};
+function draw(){
+  $('time').textContent=fmt(remain);
+  arc.style.strokeDashoffset=C*(1-(total?remain/total:0));
+  const lit=Math.ceil((total?remain/total:0)*N);bl.forEach((e,i)=>e.classList.toggle('on',i<lit));
+  document.title=(tick?'▶ ':'')+fmt(remain)+' – タイマー';
+}
+function set(s){if(tick)return;total=remain=Math.min(Math.max(s,60),359999);app.classList.remove('done');go.textContent='START';go.classList.remove('on');st('READY','STBY');draw()}
+function beep(){try{ac=ac||new AudioContext();const t=ac.currentTime;[0,.25,.5,.75].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=i%2?1320:990;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.12,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.2);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+.22)})}catch(e){}}
+function stop(){clearInterval(tick);tick=null;app.classList.remove('busy');go.classList.remove('on')}
+function start(){
+  if(tick){stop();remain=(end-Date.now())/1000;go.textContent='RESUME';st('PAUSED','HOLD');draw();return}
+  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  if(remain<=0)remain=total;
+  app.classList.remove('done');app.classList.add('busy');go.classList.add('on');
+  end=Date.now()+remain*1000;go.textContent='PAUSE';st('RUNNING','LIVE');
+  tick=setInterval(()=>{remain=(end-Date.now())/1000;if(remain<=0){remain=0;stop();app.classList.add('done');go.textContent='AGAIN';st('TIME UP','ALERT');beep()}draw()},200);draw();
+}
+function reset(){stop();remain=total;app.classList.remove('done');go.textContent='START';st('READY','STBY');draw()}
+document.querySelectorAll('.adj').forEach(b=>b.addEventListener('click',()=>set(Math.round(total/60)*60+ +b.dataset.d)));
+go.addEventListener('click',start);
+document.querySelectorAll('.cut,.hud').forEach(b=>{const on=()=>{b.classList.add('prs');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}},off=()=>setTimeout(()=>b.classList.remove('prs'),90);b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,off))});$('rs').addEventListener('click',reset);
+addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON'&&e.code==='Space')return;if(e.code==='Space'){e.preventDefault();start()}else if(e.key==='r'||e.key==='R')reset()});
+skin();draw();
+}
+</script>
+</body>
+</html>

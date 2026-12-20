@@ -1,0 +1,41 @@
+package com.tkwebse.neontimer
+
+import android.content.Context
+
+/**
+ * タイマーの状態。
+ * - totalMin: 設定した分数(1〜99)
+ * - endAt: 動いているときの終了時刻(ms)。0 は止まっている。過去の時刻なら「時間切れ」
+ * - pausedLeft: 一時停止中の残り時間(ms)。0 は一時停止していない
+ * - skin: デザインの番号(SKINS の並び)
+ */
+data class TimerData(
+    val totalMin: Int = 3,
+    val endAt: Long = 0L,
+    val pausedLeft: Long = 0L,
+    val skin: Int = 0,
+)
+
+/** 状態を端末内(SharedPreferences)に保存する。アプリを閉じても続きから動く。 */
+object TimerStore {
+    private const val FILE = "timer"
+
+    fun load(ctx: Context): TimerData {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return TimerData(
+            totalMin = p.getInt("totalMin", 3),
+            endAt = p.getLong("endAt", 0L),
+            pausedLeft = p.getLong("pausedLeft", 0L),
+            skin = p.getInt("skin", 0),
+        )
+    }
+
+    fun save(ctx: Context, d: TimerData) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt("totalMin", d.totalMin)
+            .putLong("endAt", d.endAt)
+            .putLong("pausedLeft", d.pausedLeft)
+            .putInt("skin", d.skin)
+            .apply()
+    }
+}
