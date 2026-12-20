@@ -22,6 +22,7 @@ data class Skin(
     val track: Color,     // リングの下地
     val goInk: Color,     // スタートボタンの文字
     val bit: Boolean = false,
+    val light: Boolean = false, // 白い背景(STORM)。光る色の文字が薄くなるので濃い文字にする
 )
 
 private fun c(hex: Long) = Color(0xFF000000 or hex)
@@ -37,7 +38,8 @@ val SKINS = listOf(
     ),
     Skin(
         "STORM", c(0xCFD5DE), c(0xF4F7FB), c(0xFFFFFF), c(0xE9EDF3), c(0x1A2230), c(0x6B7688),
-        c(0x00B4D8), c(0x5F7CFF), c(0x8A5CFF), c(0xFF4F8B), c(0xDDE3EC), c(0xCBD3DF), c(0xFFFFFF),
+        c(0x00B4D8), c(0x5F7CFF), c(0x8A5CFF), c(0xFF4F8B), c(0xDDE3EC), c(0xCBD3DF), c(0x2A2380),
+        light = true,
     ),
     Skin(
         "VOID", c(0x050608), c(0x14181F), c(0x171A20), c(0x0B0C0F), c(0xFFFFFF), c(0x7D848F),

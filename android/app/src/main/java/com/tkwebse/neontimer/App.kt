@@ -2,8 +2,10 @@ package com.tkwebse.neontimer
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,12 +19,15 @@ import kotlinx.coroutines.delay
  * 1. 時間を選ぶリスト(1 分ごと / 5 分ごと / 30 分ごと のタブ)
  * 2. 選んだらタイマー画面へ。戻るボタンか「‹」でリストに戻る
  * タイマーが動いている・一時停止中のときは、開いたらすぐタイマー画面を出す。
+ * 画面を開いている間に 0 になったら、止めるまで(最長 1 分)アラームを鳴らす。
  */
 @Composable
 fun App() {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf(TimerStore.load(ctx)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var ringing by remember { mutableStateOf(false) }
+    var alarmKey by remember { mutableIntStateOf(0) }
     // 画面を開いている間は、0.1 秒ごとに時刻を進めて表示を更新する
     LaunchedEffect(Unit) {
         while (true) {
@@ -36,15 +41,35 @@ fun App() {
     }
     var onTimer by rememberSaveable { mutableStateOf(data.endAt > 0 || data.pausedLeft > 0) }
 
+    val stopRing: () -> Unit = {
+        Ringer.stop()
+        Notifier.cancel(ctx)
+        ringing = false
+    }
+    // 0 になった瞬間だけ鳴らす(開き直したときに、終わったタイマーをもう一度鳴らさない)
+    val done = data.endAt in 1..now
+    LaunchedEffect(done, data.endAt) {
+        if (done && System.currentTimeMillis() - data.endAt < 5_000) {
+            Notifier.cancel(ctx)
+            Ringer.start(ctx)
+            ringing = true
+            alarmKey++
+            onTimer = true
+            delay(60_000)
+            if (ringing) stopRing()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { Ringer.stop() } }
+
     BackHandler(enabled = onTimer) { onTimer = false }
 
     if (onTimer) {
-        TimerScreen(data, now, update, onList = { onTimer = false })
+        TimerScreen(data, now, update, onList = { onTimer = false }, ringing = ringing, stopRing = stopRing, alarmKey = alarmKey)
     } else {
         PickerScreen(data, onSkin = { update(data.copy(skin = (data.skin + 1).mod(SKINS.size))) }) { min ->
             // 新しい時間を選んだら、前のタイマーは止めてから切り替える
+            stopRing()
             Alarm.cancel(ctx)
-            Notifier.cancel(ctx)
             update(data.copy(totalMin = min, endAt = 0L, pausedLeft = 0L))
             onTimer = true
         }
