@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
  * 画面を開いている間に 0 になったら、止めるまで(最長 1 分)アラームを鳴らす。
  */
 @Composable
-fun App() {
+fun App(openTimerKey: Int = 0) {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf(TimerStore.load(ctx)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -40,6 +40,23 @@ fun App() {
         TimerStore.save(ctx, d)
     }
     var onTimer by rememberSaveable { mutableStateOf(data.endAt > 0 || data.pausedLeft > 0) }
+
+    // 通知欄の表示を、今の状態に合わせる(動作中・一時停止中だけ出す)
+    LaunchedEffect(data.endAt, data.pausedLeft, data.totalMin) { Running.sync(ctx, data) }
+    // 通知のボタンで一時停止・停止されたら、開いている画面にもすぐ反映する
+    val listener = remember {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            val d = TimerStore.load(ctx)
+            if (d != data) data = d
+        }
+    }
+    DisposableEffect(Unit) {
+        val p = TimerStore.prefs(ctx)
+        p.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { p.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    // 通知をタップして開いたときは、タイマー画面を出す
+    LaunchedEffect(openTimerKey) { if (openTimerKey > 0) onTimer = true }
 
     val stopRing: () -> Unit = {
         Ringer.stop()

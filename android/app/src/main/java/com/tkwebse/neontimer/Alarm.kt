@@ -42,6 +42,8 @@ object Alarm {
 /** アラームの時刻が来たら、音と振動つきの通知を出す。 */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // 「動作中」の表示を消してから、時間切れの通知を出す
+        Running.cancel(context)
         Notifier.timeUp(context)
     }
 }
