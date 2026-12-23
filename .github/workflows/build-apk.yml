@@ -1,0 +1,58 @@
+# Android アプリ（Neon Timer）の APK を GitHub 上でビルドする。
+# - PR・手動実行: Actions の「Artifacts」に neon-timer-apk として置く
+# - main への push: Releases の「最新ビルド」(apk-latest) に APK を置き直す（スマホから直接ダウンロードできる）
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/build-apk.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/build-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # AGP 8.5 は JDK 17 が必要
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Gradle 本体と依存ライブラリをキャッシュして 2 回目以降を速くする
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neon-timer-apk
+          path: android/neon-timer.apk
+
+      # main のときだけ、Releases の「最新ビルド」を作り直す
+      - name: Publish latest build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest neon-timer.apk \
+            --title "Neon Timer 最新ビルド" \
+            --notes "main の最新コードから自動でビルドした APK です（${GITHUB_SHA::7}）。スマホでダウンロードしてインストールしてください。" \
+            --prerelease --target "$GITHUB_SHA"
