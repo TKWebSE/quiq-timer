@@ -67,6 +67,21 @@ object Sfx {
 
     /** スタート時の、上がっていく起動音。 */
     fun boot() = play(sweep(220.0, 1400.0, 320, 0.22, square = true))
+
+    // ボタンを押したときの「カチッ」。毎回作らないよう 1 度だけ作っておく
+    private val tickSamples by lazy { sweep(2000.0, 1300.0, 40, 0.35) }
+
+    /** ボタンを押したときの短い音。 */
+    fun tick() = play(tickSamples)
+}
+
+/** ボタンを押したときの手ごたえ(振動と音)。 */
+object Feedback {
+    /** ブルッと振動し、sound が true なら「カチッ」と鳴らす。 */
+    fun tap(ctx: Context, sound: Boolean = true) {
+        Haptics.tap(ctx)
+        if (sound) Sfx.tick()
+    }
 }
 
 /** 振動。 */
@@ -78,6 +93,22 @@ object Haptics {
             @Suppress("DEPRECATION")
             ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
+
+    /**
+     * ボタン用の短くはっきりした振動。
+     * 端末の「タップ時の振動」設定に左右されないよう、振動モーターを直接動かす。
+     */
+    fun tap(ctx: Context) {
+        try {
+            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+            } else {
+                VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE)
+            }
+            vibrator(ctx).vibrate(effect)
+        } catch (_: Exception) {
+        }
+    }
 
     /** 一度だけの振動パターン(待ち, 振動, 待ち, 振動…)。 */
     fun pattern(ctx: Context, timings: LongArray) {

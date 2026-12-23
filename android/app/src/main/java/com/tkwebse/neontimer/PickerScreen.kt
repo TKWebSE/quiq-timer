@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +62,7 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
     val pager = rememberPagerState(pageCount = { STEPS.size })
     val scope = rememberCoroutineScope()
     val mono = TextStyle(fontFamily = FontFamily.Monospace)
+    val ctx = LocalContext.current
 
     Box(Modifier.neonBackground(skin), contentAlignment = Alignment.Center) {
         Column(
@@ -72,7 +74,7 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
                 BasicText("SELECT TIME", style = mono.copy(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp))
                 BasicText(
                     "◆ ${skin.name}",
-                    Modifier.clickable(onClick = onSkin).padding(6.dp),
+                    Modifier.clickable { Feedback.tap(ctx); onSkin() }.padding(6.dp),
                     style = mono.copy(color = skin.a1, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f)),
                 )
             }
@@ -88,7 +90,7 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
                             .clip(shape)
                             .background(if (on) Brush.horizontalGradient(listOf(skin.a1, skin.a2, skin.a3)) else Brush.linearGradient(listOf(skin.key, skin.key)))
                             .border(1.dp, skin.a1.copy(alpha = if (on) 0f else 0.3f), shape)
-                            .clickable { scope.launch { pager.animateScrollToPage(i) } },
+                            .clickable { Feedback.tap(ctx); scope.launch { pager.animateScrollToPage(i) } },
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
@@ -101,7 +103,7 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
             // 一覧(左右にスワイプでもタブが変わる)
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(STEPS[page].second) { m -> TimeRow(skin, minutesLabel(m), m == data.totalMin) { onPick(m) } }
+                    items(STEPS[page].second) { m -> TimeRow(skin, minutesLabel(m), m == data.totalMin) { Feedback.tap(ctx); onPick(m) } }
                 }
             }
         }

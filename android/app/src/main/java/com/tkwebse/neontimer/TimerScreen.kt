@@ -1,7 +1,6 @@
 package com.tkwebse.neontimer
 
 import android.graphics.Typeface
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -63,7 +62,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -239,13 +237,14 @@ fun TimerScreen(
 @Composable
 private fun Hud(skin: Skin, led: String, index: Int, onSkin: () -> Unit, onList: () -> Unit) {
     val small = TextStyle(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp, fontFamily = FontFamily.Monospace)
+    val ctx = LocalContext.current
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BasicText("‹ ${skin.name}", Modifier.clickable(onClick = onList).padding(vertical = 10.dp, horizontal = 4.dp), style = small.copy(color = skin.a1))
-        Row(Modifier.clickable(onClick = onSkin).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        BasicText("‹ ${skin.name}", Modifier.clickable { Feedback.tap(ctx); onList() }.padding(vertical = 10.dp, horizontal = 4.dp), style = small.copy(color = skin.a1))
+        Row(Modifier.clickable { Feedback.tap(ctx); onSkin() }.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             SKINS.indices.forEach { i ->
                 Box(
                     Modifier
@@ -475,9 +474,9 @@ private fun Controls(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NeonKey(skin, Modifier.width(64.dp), enabled = canMinus, buzzOffset = 0, onClick = onMinus) { Label("−", pmInk, 26.sp) }
+            NeonKey(skin, Modifier.width(64.dp), enabled = canMinus, buzzOffset = 0, sound = false, onClick = onMinus) { Label("−", pmInk, 26.sp) }
             NeonKey(skin, Modifier.weight(1f), glow = skin.a2, fill = goFill, buzzOffset = 2300, onClick = onGo) { Label(goLabel, goInk, 16.sp, 3.sp) }
-            NeonKey(skin, Modifier.width(64.dp), enabled = canPlus, buzzOffset = 5200, onClick = onPlus) { Label("+", pmInk, 26.sp) }
+            NeonKey(skin, Modifier.width(64.dp), enabled = canPlus, buzzOffset = 5200, sound = false, onClick = onPlus) { Label("+", pmInk, 26.sp) }
         }
         NeonKey(skin, Modifier.fillMaxWidth(), height = 50.dp, glow = skin.a3, buzzOffset = 4100, onClick = onReset) { Label("RESET", resetInk, 13.sp, 4.sp) }
     }
@@ -496,6 +495,7 @@ private fun NeonKey(
     glow: Color = skin.a1,
     fill: Brush? = null,
     buzzOffset: Int = 0,
+    sound: Boolean = true,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -519,7 +519,7 @@ private fun NeonKey(
         ),
         label = "buzz",
     )
-    val view = LocalView.current
+    val ctx = LocalContext.current
     val radius = 14.dp
     val shape = if (skin.bit) RectangleShape else RoundedCornerShape(radius)
     val base: Brush = fill ?: SolidColor(
@@ -564,7 +564,8 @@ private fun NeonKey(
             }
             .border(if (skin.bit) 3.dp else 2.dp, if (skin.bit) Color.White else glow, shape)
             .clickable(interactionSource = src, indication = null, enabled = enabled) {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                // 押したらブルッと振動して「カチッ」と鳴る(± は「ポン」があるので音なし)
+                Feedback.tap(ctx, sound)
                 onClick()
             },
         contentAlignment = Alignment.Center,
