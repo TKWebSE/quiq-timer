@@ -42,10 +42,17 @@ object Alarm {
 /** アラームの時刻が来たら、音と振動つきの通知を出す。 */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        // 「動作中」の表示を消してから、時間切れの通知を出す
+        // 「動作中」の表示を消してから、時間切れの通知を出す。
+        // アプリが画面に出ているときは、アプリ自身が鳴らすので通知は出さない(二重に鳴らさない)
         Running.cancel(context)
-        Notifier.timeUp(context)
+        if (!Foreground.visible) Notifier.timeUp(context)
     }
+}
+
+/** アプリが今、画面に出ているか(MainActivity の onStart / onStop で切り替える)。 */
+object Foreground {
+    @Volatile
+    var visible = false
 }
 
 /** 「時間です」の通知。チャンネルにアラーム音と振動を設定しておく。 */

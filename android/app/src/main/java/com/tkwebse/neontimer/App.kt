@@ -68,7 +68,8 @@ fun App(openTimerKey: Int = 0) {
     // 0 になった瞬間だけ鳴らす(開き直したときに、終わったタイマーをもう一度鳴らさない)
     val done = data.endAt in 1..now
     LaunchedEffect(done, data.endAt) {
-        if (done && System.currentTimeMillis() - data.endAt < 5_000) {
+        // 画面に出ているときだけアプリが鳴らす。裏にいるときは通知が鳴らす(二重に鳴らさない)
+        if (done && Foreground.visible && System.currentTimeMillis() - data.endAt < 5_000) {
             Notifier.cancel(ctx)
             Ringer.start(ctx)
             ringing = true
