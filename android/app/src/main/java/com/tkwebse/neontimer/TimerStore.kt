@@ -20,8 +20,11 @@ data class TimerData(
 object TimerStore {
     private const val FILE = "timer"
 
+    /** 保存先。変更を見張るのにも使う。 */
+    fun prefs(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
     fun load(ctx: Context): TimerData {
-        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val p = prefs(ctx)
         return TimerData(
             totalMin = p.getInt("totalMin", 3),
             endAt = p.getLong("endAt", 0L),

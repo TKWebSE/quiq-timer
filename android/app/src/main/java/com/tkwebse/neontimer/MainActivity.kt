@@ -1,6 +1,7 @@
 package com.tkwebse.neontimer
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,16 +11,30 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
+    // 通知から開かれた回数。増えるたびにタイマー画面を出す
+    private var openTimerKey by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Notifier.ensureChannel(this)
+        Running.ensureChannel(this)
+        if (intent?.getBooleanExtra(Running.EXTRA_OPEN_TIMER, false) == true) openTimerKey++
         setContent {
             AskNotificationPermission()
-            App()
+            App(openTimerKey)
         }
+    }
+
+    // アプリが開いたまま(裏に回っていた)ときに、通知をタップされた
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(Running.EXTRA_OPEN_TIMER, false)) openTimerKey++
     }
 }
 
