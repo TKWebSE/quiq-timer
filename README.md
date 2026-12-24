@@ -12,6 +12,7 @@
 | [`android/`](android/) | Android アプリ(Kotlin + Jetpack Compose)。Android Studio で開いてビルドする |
 | [`prototype/index.html`](prototype/index.html) | アプリの動きを確かめる試作(ブラウザで開く)。起動エフェクトなど最新の動きはここが基準 |
 | [`prototype/timer-page.html`](prototype/timer-page.html) | 最初に作った 1 画面のタイマー(デザイン 5 種の元) |
+| [`widgets/`](widgets/) | Claude アプリのホーム画面ウィジェット 3 種(Neon Timer / 30 分 / プリセット付き)。音は鳴らない |
 | [`docs/requirements.md`](docs/requirements.md) | 要件定義 |
 | [`docs/screen-flow.md`](docs/screen-flow.md) | 画面遷移 |
 
