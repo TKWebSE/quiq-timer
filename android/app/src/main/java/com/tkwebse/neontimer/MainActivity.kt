@@ -31,6 +31,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Foreground.visible = true
+    }
+
+    override fun onStop() {
+        Foreground.visible = false
+        super.onStop()
+    }
+
     // アプリが開いたまま(裏に回っていた)ときに、通知をタップされた
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
