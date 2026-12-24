@@ -3,6 +3,7 @@ package com.tkwebse.neontimer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -36,8 +37,10 @@ fun Modifier.neonBackground(skin: Skin): Modifier = this
 fun Modifier.neonPanel(skin: Skin): Modifier {
     val shape = if (skin.bit) RectangleShape else CutCornerShape(22.dp)
     return this
-        .widthIn(max = 440.dp)
-        .fillMaxWidth(0.9f)
+        // 画面の幅いっぱい(左右に少しだけ余白)。タブレットでは広がりすぎないよう 560dp まで
+        .widthIn(max = 560.dp)
+        .fillMaxWidth()
+        .padding(horizontal = 12.dp, vertical = 12.dp)
         .then(if (skin.bit) Modifier.border(4.dp, Color.White) else Modifier)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(skin.panelTop, skin.panel)))

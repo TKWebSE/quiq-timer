@@ -71,7 +71,7 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
 
     Box(Modifier.neonBackground(skin), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxHeight(0.88f).neonPanel(skin).padding(horizontal = 18.dp, vertical = 22.dp),
+            Modifier.neonPanel(skin).fillMaxHeight().padding(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // 見出し。右の「◆」を押すとデザインが切り替わる
