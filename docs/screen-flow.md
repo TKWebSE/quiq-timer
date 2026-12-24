@@ -9,7 +9,7 @@ flowchart LR
 
   open -- 止まっているとき --> list
   open -- 動作中・一時停止中 --> timer
-  list -- 行を押す --> timer
+  list -- 行を押す(すぐスタート) --> timer
   timer -- ‹ か戻る --> list
   timer -- 時間になる --> note
   note -- 通知を押す --> timer

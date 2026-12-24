@@ -115,6 +115,8 @@ fun TimerScreen(
     ringing: Boolean,
     stopRing: () -> Unit,
     alarmKey: Int,
+    bootOnOpen: Boolean = false,
+    onBootShown: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -148,6 +150,16 @@ fun TimerScreen(
             flash.snapTo(1f)
             flash.animateTo(0f, tween(600))
         }
+    }
+
+    // 一覧から選んですぐスタートしたときも、START を押したときと同じ起動エフェクトを出す
+    LaunchedEffect(Unit) {
+        if (!bootOnOpen) return@LaunchedEffect
+        onBootShown()
+        bootKey++
+        Sfx.boot()
+        Haptics.pattern(ctx, longArrayOf(0, 20, 40, 35))
+        launch { shake.shake() }
     }
 
     // スタート / 一時停止 / 再開 / もう一度

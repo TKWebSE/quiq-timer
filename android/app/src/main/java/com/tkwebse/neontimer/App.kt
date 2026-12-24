@@ -39,6 +39,8 @@ fun App(openTimerKey: Int = 0) {
         data = d
         TimerStore.save(ctx, d)
     }
+    // 一覧から選んですぐスタートしたとき、タイマー画面で起動エフェクトを 1 回だけ見せる
+    var bootOnOpen by remember { mutableStateOf(false) }
     var onTimer by rememberSaveable { mutableStateOf(data.endAt > 0 || data.pausedLeft > 0) }
 
     // 通知欄の表示を、今の状態に合わせる(動作中・一時停止中だけ出す)
@@ -81,13 +83,18 @@ fun App(openTimerKey: Int = 0) {
     BackHandler(enabled = onTimer) { onTimer = false }
 
     if (onTimer) {
-        TimerScreen(data, now, update, onList = { onTimer = false }, ringing = ringing, stopRing = stopRing, alarmKey = alarmKey)
+        TimerScreen(
+            data, now, update, onList = { onTimer = false }, ringing = ringing, stopRing = stopRing, alarmKey = alarmKey,
+            bootOnOpen = bootOnOpen, onBootShown = { bootOnOpen = false },
+        )
     } else {
         PickerScreen(data, onSkin = { update(data.copy(skin = (data.skin + 1).mod(SKINS.size))) }) { min ->
-            // 新しい時間を選んだら、前のタイマーは止めてから切り替える
+            // 新しい時間を選んだら、前のタイマーは止めて、その時間ですぐスタートする
             stopRing()
-            Alarm.cancel(ctx)
-            update(data.copy(totalMin = min, endAt = 0L, pausedLeft = 0L))
+            val e = System.currentTimeMillis() + min * 60_000L
+            Alarm.schedule(ctx, e)
+            update(data.copy(totalMin = min, endAt = e, pausedLeft = 0L))
+            bootOnOpen = true
             onTimer = true
         }
     }
