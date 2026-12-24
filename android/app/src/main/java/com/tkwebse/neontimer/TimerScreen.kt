@@ -23,6 +23,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -205,6 +207,7 @@ fun TimerScreen(
             Modifier
                 .graphicsLayer { translationX = shake.value.dp.toPx() }
                 .neonPanel(skin)
+                .fillMaxHeight()
                 .drawWithContent {
                     drawContent()
                     // 時間切れで画面が警告色に点滅する
@@ -214,10 +217,14 @@ fun TimerScreen(
                 }
                 .padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Hud(skin, led, skinIndex, onSkin, onList)
-            Dial(skin, frac, done, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing)
+            // リングは、上の帯とボタンの間の空きいっぱいに大きくする(画面の大きさに合わせる)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val d = minOf(maxWidth, maxHeight)
+                Dial(skin, frac, done, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
+            }
             Controls(
                 skin = skin,
                 goLabel = goLabel,
@@ -299,7 +306,10 @@ private fun Dial(
     nudgeKey: Int,
     ringing: Boolean,
     onTouch: () -> Unit,
+    dialSize: Dp = 270.dp,
 ) {
+    // 文字の大きさはリングの大きさに合わせる(270dp が基準)
+    val k = (dialSize / 270.dp).coerceIn(0.8f, 1.8f)
     val inf = rememberInfiniteTransition(label = "dial")
     val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "spin")
     val blink by inf.animateFloat(1f, 0.25f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "blink")
@@ -342,7 +352,7 @@ private fun Dial(
 
     Box(
         Modifier
-            .size(270.dp)
+            .size(dialSize)
             .clickable(enabled = ringing, interactionSource = remember { MutableInteractionSource() }, indication = null) { onTouch() },
         contentAlignment = Alignment.Center,
     ) {
@@ -426,7 +436,7 @@ private fun Dial(
                     fontSize = when {
                         skin.bit -> if (time.length > 5) 20.sp else 28.sp
                         else -> if (time.length > 5) 32.sp else 44.sp
-                    },
+                    } * k,
                     fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
