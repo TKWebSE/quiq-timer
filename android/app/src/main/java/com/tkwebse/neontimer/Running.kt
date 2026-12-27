@@ -112,15 +112,22 @@ object Running {
     }
 }
 
-/** 通知のボタン(一時停止・再開・停止)。アプリを開かずにタイマーを操作する。 */
+/** 通知のボタン(一時停止・再開・停止・アラームを止める)。アプリを開かずにタイマーを操作する。 */
 class RunningReceiver : BroadcastReceiver() {
     companion object {
         const val PAUSE = "com.tkwebse.neontimer.PAUSE"
         const val RESUME = "com.tkwebse.neontimer.RESUME"
         const val STOP = "com.tkwebse.neontimer.STOP"
+
+        /** 鳴っているアラームを止める(「時間です」の通知のボタン)。 */
+        const val DISMISS = "com.tkwebse.neontimer.DISMISS"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == DISMISS) {
+            AlarmService.stop(context)
+            return
+        }
         val d = TimerStore.load(context)
         val now = System.currentTimeMillis()
         val next = when (intent.action) {
@@ -134,6 +141,7 @@ class RunningReceiver : BroadcastReceiver() {
                 d.copy(endAt = e, pausedLeft = 0L)
             } else d
             STOP -> {
+                AlarmService.stop(context)
                 Alarm.cancel(context)
                 d.copy(endAt = 0L, pausedLeft = 0L)
             }

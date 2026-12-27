@@ -9,6 +9,10 @@
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
+    <!-- 画面が消えていても、止めるまで(最長 1 分)アラーム音を鳴らし続ける -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="true"
@@ -31,7 +35,13 @@
             android:name=".AlarmReceiver"
             android:exported="false" />
 
-        <!-- 通知欄の「一時停止」「再開」「停止」ボタン -->
+        <!-- 時間切れのアラームを鳴らす係 -->
+        <service
+            android:name=".AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 通知欄の「一時停止」「再開」「停止」「止める」ボタン -->
         <receiver
             android:name=".RunningReceiver"
             android:exported="false" />

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -19,14 +20,14 @@ import kotlinx.coroutines.delay
  * 1. 時間を選ぶリスト(1 分ごと / 5 分ごと / 30 分ごと のタブ)
  * 2. 選んだらタイマー画面へ。戻るボタンか「‹」でリストに戻る
  * タイマーが動いている・一時停止中のときは、開いたらすぐタイマー画面を出す。
- * 画面を開いている間に 0 になったら、止めるまで(最長 1 分)アラームを鳴らす。
+ * 0 になったら AlarmService が止めるまで(最長 1 分)アラームを鳴らす。画面はそれを見て「鳴っている」表示にする。
  */
 @Composable
 fun App(openTimerKey: Int = 0) {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf(TimerStore.load(ctx)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var ringing by remember { mutableStateOf(false) }
+    val ringing by Ringing.on.collectAsState()
     var alarmKey by remember { mutableIntStateOf(0) }
     // 画面を開いている間は、0.1 秒ごとに時刻を進めて表示を更新する
     LaunchedEffect(Unit) {
@@ -60,26 +61,23 @@ fun App(openTimerKey: Int = 0) {
     // 通知をタップして開いたときは、タイマー画面を出す
     LaunchedEffect(openTimerKey) { if (openTimerKey > 0) onTimer = true }
 
-    val stopRing: () -> Unit = {
-        Ringer.stop()
-        Notifier.cancel(ctx)
-        ringing = false
-    }
-    // 0 になった瞬間だけ鳴らす(開き直したときに、終わったタイマーをもう一度鳴らさない)
+    val stopRing: () -> Unit = { AlarmService.stop(ctx) }
+    // 画面を開いていて 0 になったのに気づいたら、OS のアラームを待たずに鳴らし始める。
+    // 鳴らすのは AlarmService だけで、同じ終了は 1 回しか鳴らない(OS のアラームと重なっても二重にならない)
     val done = data.endAt in 1..now
     LaunchedEffect(done, data.endAt) {
-        // 画面に出ているときだけアプリが鳴らす。裏にいるときは通知が鳴らす(二重に鳴らさない)
-        if (done && Foreground.visible && System.currentTimeMillis() - data.endAt < 5_000) {
-            Notifier.cancel(ctx)
-            Ringer.start(ctx)
-            ringing = true
+        val ok = done && RingGate.shouldRing(
+            data.endAt, data.endAt, AlarmMemo.rangFor(ctx), System.currentTimeMillis(), RingGate.SCREEN_LATE_MS,
+        )
+        if (ok) AlarmService.ring(ctx, data.endAt)
+    }
+    // 鳴り始めたら(画面が消えている間に鳴り始めていた場合も)、タイマー画面と時間切れのエフェクトを出す
+    LaunchedEffect(ringing) {
+        if (ringing) {
             alarmKey++
             onTimer = true
-            delay(60_000)
-            if (ringing) stopRing()
         }
     }
-    DisposableEffect(Unit) { onDispose { Ringer.stop() } }
 
     BackHandler(enabled = onTimer) { onTimer = false }
 

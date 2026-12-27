@@ -41,4 +41,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
+
+    testImplementation("junit:junit:4.13.2")
 }

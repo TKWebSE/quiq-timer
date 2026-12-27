@@ -32,13 +32,32 @@ jobs:
       # Gradle 本体と依存ライブラリをキャッシュして 2 回目以降を速くする
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Unit tests and debug APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
+
+      # 署名鍵が「最新ビルド」(apk-latest)と同じか確かめる。違うと、入っているアプリに上書きできない
+      - name: Check signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256 digest' | awk '{print $NF}'; }
+          new=$(cert neon-timer.apk)
+          echo "::notice title=signing-key-this-build::$new"
+          if gh release download apk-latest -R "$GITHUB_REPOSITORY" -p neon-timer.apk -O prev.apk; then
+            old=$(cert prev.apk)
+            echo "::notice title=signing-key-apk-latest::$old"
+            if [ "$new" = "$old" ]; then
+              echo "::notice title=signing-key-same::apk-latest と同じ鍵"
+            else
+              echo "::warning title=signing-key-differs::apk-latest と署名鍵が違う(上書きインストールできない)"
+            fi
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
