@@ -262,8 +262,18 @@ private fun Hud(skin: Skin, led: String, index: Int, onSkin: () -> Unit, onList:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BasicText("‹ ${skin.name}", Modifier.clickable { Feedback.tap(ctx); onList() }.padding(vertical = 10.dp, horizontal = 4.dp), style = small.copy(color = skin.a1))
-        Row(Modifier.clickable { Feedback.tap(ctx); onSkin() }.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        val pill = RoundedCornerShape(50)
+        val chip = if (skin.bit) Modifier else Modifier.glass(skin, pill, lift = 2f).clip(pill)
+        val chipInk = if (skin.bit) skin.a1 else onGlass(skin.a1, skin)
+        BasicText(
+            "‹ ${skin.name}",
+            chip.clickable { Feedback.tap(ctx); onList() }.padding(vertical = 12.dp, horizontal = 14.dp),
+            style = small.copy(color = chipInk),
+        )
+        Row(
+            chip.clickable { Feedback.tap(ctx); onSkin() }.padding(horizontal = 14.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
             SKINS.indices.forEach { i ->
                 Box(
                     Modifier
@@ -405,6 +415,8 @@ private fun Dial(
                     }
                 }
                 val r = outer - 24.dp.toPx()
+                // リングの内側の、厚みのあるガラスの円盤(数字の下地)
+                drawGlassDisc(c, r - stroke - 14.dp.toPx(), skin, skin.a2)
                 drawCircle(skin.track, r, c, style = Stroke(stroke))
                 val brush: Brush = if (done) SolidColor(skin.alert) else Brush.linearGradient(listOf(skin.a1, skin.a2, skin.a3))
                 val sweep = 360f * shown * charge.value
@@ -480,14 +492,15 @@ private fun Controls(
     onPlus: () -> Unit,
     onReset: () -> Unit,
 ) {
-    // STORM(白い背景)では光る色の文字が薄くなるので、濃い色の文字にする
-    val pmInk = if (skin.light) Color(0xFF007A96) else skin.a1
-    val resetInk = if (skin.light) Color(0xFF6A3FD6) else skin.a3
+    // ガラスの上でも読めるように、文字の色をコントラスト 4.5 以上に整える
+    // (STORM の白い背景では濃い色、暗いデザインでは光る色を少し白に寄せる)
+    val pmInk = if (skin.bit) skin.a1 else onGlass(if (skin.light) Color(0xFF007A96) else skin.a1, skin, skin.a1)
+    val resetInk = if (skin.bit) skin.a3 else onGlass(if (skin.light) Color(0xFF6A3FD6) else skin.a3, skin, skin.a3)
     val goFill: Brush? = when {
         skin.bit -> SolidColor(Color.White)
-        running -> SolidColor(if (skin.light) Color.White else skin.a1.copy(alpha = 0.08f))
-        skin.light -> Brush.horizontalGradient(listOf(lerp(Color.White, skin.a1, 0.22f), lerp(Color.White, skin.a3, 0.26f)))
-        else -> Brush.horizontalGradient(listOf(skin.a1.copy(alpha = 0.16f), skin.a3.copy(alpha = 0.20f)))
+        running -> null
+        skin.light -> Brush.horizontalGradient(listOf(skin.a1.copy(alpha = 0.18f), skin.a3.copy(alpha = 0.22f)))
+        else -> Brush.horizontalGradient(listOf(skin.a1.copy(alpha = 0.14f), skin.a3.copy(alpha = 0.18f)))
     }
     val goInk = when {
         skin.bit -> Color.Black
@@ -505,8 +518,9 @@ private fun Controls(
 }
 
 /**
- * ネオン管のボタン。光る細い管の輪郭、外と内側の光、ときどきジジッと瞬く。
- * 押すと沈んで弾み、明るく光り、軽く震える。8BIT は白い四角い枠のドットボタン。
+ * ガラスのボタン(Liquid Glass)。透けた暗いガラスに、上辺の光る縁と反射、下の影で厚みを出す。
+ * まわりにデザインの色がうっすら光り、ときどきジジッと瞬く(ネオン管のなごり)。
+ * 押すと沈んで(影が縮み、反射が弱まる)弾み、軽く震える。8BIT は白い四角い枠のドットボタン。
  */
 @Composable
 private fun NeonKey(
@@ -523,7 +537,7 @@ private fun NeonKey(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(dampingRatio = 0.4f, stiffness = 700f), label = "press")
+    val scale by animateFloatAsState(if (pressed) (if (skin.bit) 0.92f else 0.96f) else 1f, spring(dampingRatio = 0.4f, stiffness = 700f), label = "press")
     val inf = rememberInfiniteTransition(label = "buzz")
     val buzz by inf.animateFloat(
         1f, 1f,
@@ -542,15 +556,37 @@ private fun NeonKey(
         label = "buzz",
     )
     val ctx = LocalContext.current
-    val radius = 14.dp
+    val radius = 18.dp
     val shape = if (skin.bit) RectangleShape else RoundedCornerShape(radius)
-    val base: Brush = fill ?: SolidColor(
-        when {
-            skin.bit -> Color.Black
-            skin.light -> Color.White
-            else -> glow.copy(alpha = 0.07f)
-        },
-    )
+    val click = Modifier.clickable(interactionSource = src, indication = null, enabled = enabled) {
+        // 押したらブルッと振動して「カチッ」と鳴る(± は「ポン」があるので音なし)
+        Feedback.tap(ctx, sound)
+        onClick()
+    }
+    val look = if (skin.bit) {
+        Modifier
+            .clip(shape)
+            .background(fill ?: SolidColor(Color.Black))
+            .drawWithContent {
+                drawContent()
+                if (pressed) drawRect(Color.Black.copy(alpha = 0.3f))
+            }
+            .border(3.dp, Color.White, shape)
+    } else {
+        Modifier
+            .drawBehind {
+                // まわりのほのかな色の光(ネオンのなごり)
+                if (enabled) {
+                    drawRoundRect(glow.copy(alpha = 0.12f), cornerRadius = CornerRadius(radius.toPx()), style = Stroke(8.dp.toPx()))
+                }
+            }
+            .glass(skin, shape, tint = glow, pressed = pressed, fill = fill)
+            .clip(shape)
+            .drawWithContent {
+                drawContent()
+                if (pressed) drawRect(glow.copy(alpha = 0.12f))
+            }
+    }
     Box(
         modifier
             .height(height)
@@ -562,34 +598,14 @@ private fun NeonKey(
                     skin.bit -> 1f
                     else -> buzz
                 }
-                if (skin.bit && pressed) {
-                    translationX = 3.dp.toPx()
-                    translationY = 3.dp.toPx()
+                // 押すと沈む(8BIT は右下へずれる)
+                if (pressed) {
+                    translationX = if (skin.bit) 3.dp.toPx() else 0f
+                    translationY = (if (skin.bit) 3.dp else 2.dp).toPx()
                 }
             }
-            .drawBehind {
-                // 管の外側の光(太く薄い線を重ねる)
-                if (!skin.bit && enabled) {
-                    val cr = CornerRadius(radius.toPx())
-                    listOf(22.dp to 0.10f, 12.dp to 0.18f, 6.dp to 0.30f).forEach { (w, a) ->
-                        drawRoundRect(glow.copy(alpha = a), cornerRadius = cr, style = Stroke(w.toPx()))
-                    }
-                }
-            }
-            .clip(shape)
-            .background(base)
-            .drawWithContent {
-                // 管の内側の光と、押したときの明るさ
-                if (!skin.bit) drawRoundRect(glow.copy(alpha = 0.35f), cornerRadius = CornerRadius(radius.toPx()), style = Stroke(10.dp.toPx()))
-                drawContent()
-                if (pressed) drawRect((if (skin.bit) Color.Black else glow).copy(alpha = 0.3f))
-            }
-            .border(if (skin.bit) 3.dp else 2.dp, if (skin.bit) Color.White else glow, shape)
-            .clickable(interactionSource = src, indication = null, enabled = enabled) {
-                // 押したらブルッと振動して「カチッ」と鳴る(± は「ポン」があるので音なし)
-                Feedback.tap(ctx, sound)
-                onClick()
-            },
+            .then(look)
+            .then(click),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

@@ -29,7 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,31 +78,45 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
             // 見出し。右の「◆」を押すとデザインが切り替わる
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText("SELECT TIME", style = mono.copy(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp))
+                val pill = RoundedCornerShape(50)
+                val chipInk = if (skin.bit) skin.a1 else onGlass(skin.a1, skin)
                 BasicText(
                     "◆ ${skin.name}",
-                    Modifier.clickable { Feedback.tap(ctx); onSkin() }.padding(6.dp),
-                    style = mono.copy(color = skin.a1, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f)),
+                    (if (skin.bit) Modifier else Modifier.glass(skin, pill, lift = 2f).clip(pill))
+                        .clickable { Feedback.tap(ctx); onSkin() }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    style = mono.copy(color = chipInk, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f)),
                 )
             }
             // タブ
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 STEPS.forEachIndexed { i, (step, _) ->
                     val on = pager.currentPage == i
-                    val shape = if (skin.bit) RectangleShape else CutCornerShape(8.dp)
-                    Box(
+                    val shape = if (skin.bit) RectangleShape else RoundedCornerShape(16.dp)
+                    // 選んでいるタブは、デザインのグラデーションが透けた明るいガラス。ほかは暗いガラス
+                    val look = if (skin.bit) {
                         Modifier
-                            .weight(1f)
-                            .height(44.dp)
                             .clip(shape)
                             .background(if (on) Brush.horizontalGradient(listOf(skin.a1, skin.a2, skin.a3)) else Brush.linearGradient(listOf(skin.key, skin.key)))
                             .border(1.dp, skin.a1.copy(alpha = if (on) 0f else 0.3f), shape)
+                    } else {
+                        val onFill = Brush.horizontalGradient(listOf(skin.a1, skin.a2, skin.a3).map { it.copy(alpha = 0.30f) })
+                        Modifier.glass(skin, shape, lift = if (on) 4f else 2f, fill = if (on) onFill else null).clip(shape)
+                    }
+                    val ink = when {
+                        skin.bit -> if (on) skin.goInk else skin.a1
+                        on -> if (skin.light) skin.goInk else Color.White
+                        else -> onGlass(skin.a1, skin)
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .then(look)
                             .clickable { Feedback.tap(ctx); scope.launch { pager.animateScrollToPage(i) } },
                         contentAlignment = Alignment.Center,
                     ) {
-                        BasicText(
-                            "${step}分ごと",
-                            style = TextStyle(color = if (on) skin.goInk else skin.a1, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                        )
+                        BasicText("${step}分ごと", style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -121,13 +136,14 @@ private fun rowValue(m: Int): Pair<String, String> =
     if (m < 60) "$m" to "MIN" else "${m / 60}:${"%02d".format(m % 60)}" to "HR"
 
 /**
- * 一覧の 1 行(HUD 風)。
- * 左に番号、真ん中に光る大きな数字と単位、その下に長さを表す細いゲージ、右に光る ▶。
- * 今の設定の行は、グラデーションの枠と淡い光で浮かび上がり「SET」の札がつく。押すと沈む。
+ * 一覧の 1 行(ガラスの板)。
+ * 左に番号、真ん中に光る大きな数字と単位、その下に長さを表す細いゲージ、右にガラスの丸い ▶。
+ * 今の設定の行は、色の透けた明るいガラスとグラデーションの縁で浮かび上がり「SET」の札がつく。
+ * 押すと沈む(影が縮み、反射が弱まる)。8BIT は四角いドットの行のまま。
  */
 @Composable
 private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boolean, onClick: () -> Unit) {
-    val shape = if (skin.bit) RectangleShape else CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+    val shape = if (skin.bit) RectangleShape else RoundedCornerShape(20.dp)
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.5f, stiffness = 800f), label = "row")
@@ -135,16 +151,27 @@ private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boo
     val (num, unit) = rowValue(minutes)
     val mono = FontFamily.Monospace
     val glow = if (skin.light) Shadow(Color.Transparent) else Shadow(skin.a1.copy(alpha = if (current) 0.9f else 0.45f), Offset.Zero, if (current) 22f else 12f)
-    Row(
+    val surface = if (skin.bit) {
         Modifier
-            .fillMaxWidth()
-            .height(68.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(
                 if (current) Brush.horizontalGradient(listOf(skin.a1.copy(alpha = 0.22f), skin.a2.copy(alpha = 0.10f), skin.key))
                 else Brush.linearGradient(listOf(skin.key, skin.key)),
             )
+    } else {
+        val tintFill = if (current) Brush.horizontalGradient(listOf(skin.a1.copy(alpha = 0.16f), skin.a2.copy(alpha = 0.06f), Color.Transparent)) else null
+        Modifier.glass(skin, shape, pressed = pressed, lift = if (current) 4f else 3f, fill = tintFill).clip(shape)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                if (pressed && !skin.bit) translationY = 2.dp.toPx()
+            }
+            .then(surface)
             .drawWithContent {
                 drawContent()
                 // 押している間は明るく光る
@@ -152,10 +179,12 @@ private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boo
                 // 左端の発光ライン
                 if (!skin.bit) drawRect(if (current) grad else Brush.linearGradient(listOf(skin.a1.copy(alpha = 0.35f), skin.a1.copy(alpha = 0.35f))), size = Size(3.dp.toPx(), size.height))
             }
-            .border(
-                if (current) 2.dp else 1.dp,
-                if (current) grad else Brush.linearGradient(listOf(skin.a1.copy(alpha = 0.25f), skin.a2.copy(alpha = 0.12f))),
-                shape,
+            .then(
+                when {
+                    current -> Modifier.border(1.5.dp, grad, shape)
+                    skin.bit -> Modifier.border(1.dp, Brush.linearGradient(listOf(skin.a1.copy(alpha = 0.25f), skin.a2.copy(alpha = 0.12f))), shape)
+                    else -> Modifier // ガラスの光る縁があるので、枠は描かない
+                },
             )
             .clickable(interactionSource = src, indication = null, onClick = onClick)
             .padding(start = 16.dp, end = 14.dp),
@@ -174,7 +203,7 @@ private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boo
                 BasicText(
                     unit,
                     Modifier.padding(bottom = 4.dp),
-                    style = TextStyle(color = if (current) skin.a1 else skin.soft, fontSize = 11.sp, fontFamily = mono, letterSpacing = 2.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = (if (current) skin.a1 else skin.soft).let { if (skin.bit) it else onGlass(it, skin) }, fontSize = 11.sp, fontFamily = mono, letterSpacing = 2.sp, fontWeight = FontWeight.Bold),
                 )
             }
             // 長さのゲージ(そのタブのいちばん長い時間に対する割合)
@@ -185,15 +214,18 @@ private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boo
         if (current) {
             BasicText(
                 "SET",
-                Modifier.background(grad, if (skin.bit) RectangleShape else CutCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.background(grad, if (skin.bit) RectangleShape else RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
                 style = TextStyle(color = skin.goInk, fontSize = 10.sp, fontFamily = mono, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
             )
         }
-        // 光る ▶
+        // 光る ▶(ガラスの丸いボタン)
         Box(
             Modifier
-                .size(34.dp)
-                .border(1.dp, if (current) grad else Brush.linearGradient(listOf(skin.a1.copy(alpha = 0.5f), skin.a2.copy(alpha = 0.5f))), if (skin.bit) RectangleShape else CutCornerShape(6.dp)),
+                .size(36.dp)
+                .then(
+                    if (skin.bit) Modifier.border(1.dp, if (current) grad else Brush.linearGradient(listOf(skin.a1.copy(alpha = 0.5f), skin.a2.copy(alpha = 0.5f))), RectangleShape)
+                    else Modifier.glass(skin, CircleShape, tint = if (current) skin.a2 else skin.a1, lift = 2f),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             BasicText("▶", style = TextStyle(color = if (current) skin.a2 else skin.a1, fontSize = 13.sp, shadow = if (skin.light) null else Shadow(skin.a1.copy(alpha = 0.8f), Offset.Zero, 14f)))

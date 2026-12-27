@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -33,9 +31,13 @@ fun Modifier.neonBackground(skin: Skin): Modifier = this
     }
     .systemBarsPadding()
 
-/** パネル: 角を切った形(8BIT は白い四角い枠)、上は紫・下はシアンのネオンライン。 */
+/**
+ * パネル: 暗いガラスの大きな板(8BIT は白い四角い枠のまま)。
+ * 奥にデザインの色のほのかな光を 2 つ置き、その上の部品のガラスが透けて見えるようにする。
+ * 光は動かさない(電池と、動きを減らしたい人のため)。
+ */
 fun Modifier.neonPanel(skin: Skin): Modifier {
-    val shape = if (skin.bit) RectangleShape else CutCornerShape(22.dp)
+    val shape = if (skin.bit) RectangleShape else RoundedCornerShape(28.dp)
     return this
         // 画面の幅いっぱい(左右に少しだけ余白)。タブレットでは広がりすぎないよう 560dp まで
         .widthIn(max = 560.dp)
@@ -44,19 +46,18 @@ fun Modifier.neonPanel(skin: Skin): Modifier {
         .then(if (skin.bit) Modifier.border(4.dp, Color.White) else Modifier)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(skin.panelTop, skin.panel)))
-        .drawWithContent {
-            drawContent()
-            if (!skin.bit) {
-                val h = 2.dp.toPx()
-                drawRect(
-                    Brush.horizontalGradient(listOf(skin.a2, Color.Transparent), endX = size.width * 0.5f),
-                    size = Size(size.width, h),
-                )
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Transparent, skin.a1), startX = size.width * 0.5f),
-                    topLeft = Offset(0f, size.height - h),
-                    size = Size(size.width, h),
-                )
-            }
+        .drawBehind {
+            if (skin.bit) return@drawBehind
+            val g = GlassTokens.PANEL_GLOW
+            drawCircle(
+                Brush.radialGradient(listOf(skin.a1.copy(alpha = g), Color.Transparent), Offset(0f, size.height * 0.2f), size.width * 0.9f),
+                size.width * 0.9f, Offset(0f, size.height * 0.2f),
+            )
+            drawCircle(
+                Brush.radialGradient(listOf(skin.a3.copy(alpha = g), Color.Transparent), Offset(size.width, size.height * 0.8f), size.width * 0.9f),
+                size.width * 0.9f, Offset(size.width, size.height * 0.8f),
+            )
+            // パネルそのものも、上辺が光る厚いガラスにする
+            drawGlass(shape.createOutline(size, layoutDirection, this), skin, skin.a2, lift = 0f, body = false)
         }
 }
