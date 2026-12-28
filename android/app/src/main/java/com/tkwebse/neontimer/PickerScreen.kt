@@ -63,7 +63,7 @@ private val STEPS = listOf(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
+fun PickerScreen(data: TimerData, onSkin: () -> Unit, onRingFx: () -> Unit, onPick: (Int) -> Unit) {
     val skin = SKINS[data.skin.mod(SKINS.size)]
     val pager = rememberPagerState(pageCount = { STEPS.size })
     val scope = rememberCoroutineScope()
@@ -75,17 +75,22 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onPick: (Int) -> Unit) {
             Modifier.neonPanel(skin).fillMaxHeight().padding(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 見出し。右の「◆」を押すとデザインが切り替わる
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                BasicText("SELECT TIME", style = mono.copy(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp))
+            // 見出し。「✦」を押すとリングの光り方(流れる光・オーロラ・両方)が、「◆」を押すとデザインが切り替わる
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BasicText("SELECT TIME", Modifier.weight(1f), style = mono.copy(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp), maxLines = 1)
                 val pill = RoundedCornerShape(50)
                 val chipInk = if (skin.bit) skin.a1 else onGlass(skin.a1, skin)
+                val chip = if (skin.bit) Modifier else Modifier.glass(skin, pill, lift = 2f).clip(pill)
+                val chipStyle = mono.copy(color = chipInk, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f))
+                BasicText(
+                    "✦ ${RingFx.of(data.ringFx).label}",
+                    chip.clickable { Feedback.tap(ctx); onRingFx() }.padding(horizontal = 12.dp, vertical = 12.dp),
+                    style = chipStyle,
+                )
                 BasicText(
                     "◆ ${skin.name}",
-                    (if (skin.bit) Modifier else Modifier.glass(skin, pill, lift = 2f).clip(pill))
-                        .clickable { Feedback.tap(ctx); onSkin() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    style = mono.copy(color = chipInk, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f)),
+                    chip.clickable { Feedback.tap(ctx); onSkin() }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    style = chipStyle,
                 )
             }
             // タブ
