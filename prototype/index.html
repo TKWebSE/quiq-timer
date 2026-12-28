@@ -73,6 +73,9 @@ button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
   .dial{position:relative;width:min(270px,62vw,38dvh);aspect-ratio:1;margin:0 auto}
   .dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
   #arc{transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 4px var(--a2)) drop-shadow(0 0 14px var(--a2))}
+  /* 流れる光(参考動画の Border beam): 動いている間、残りの弧の上を光の筋が走る */
+  #beam circle{fill:none;stroke-linecap:butt}
+  #beam .hd{filter:blur(1.6px)}
   .spin{transform-origin:60px 60px;animation:spin 12s linear infinite}
   [data-skin=bit] .spin{animation-timing-function:steps(12)}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -157,6 +160,8 @@ button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
           <circle id="trk" cx="60" cy="60" r="48" fill="none" stroke-width="7"/>
           <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round"/>
           <g id="blocks"></g>
+          <g id="beam"></g>
+          <g id="bbeam"><rect width="7" height="7" fill="#fff"/><rect width="7" height="7" fill="#fff" opacity=".45"/></g>
           <g class="spin"><circle cx="60" cy="60" r="38" fill="none" id="dash" stroke-width=".8" stroke-dasharray="7 3"/></g>
         </svg>
         <div class="fx" aria-hidden="true"><i class="fl"></i><i class="r1"></i><i class="r2"></i><div class="sp" id="sp"></div></div>
@@ -200,6 +205,37 @@ $("blocks").innerHTML = Array.from({ length: 28 }, (_, i) => { const a = i / 28 
 $("sp").innerHTML = Array.from({ length: 16 }, (_, i) => `<b style="--r:${i * 22.5}deg"></b>`).join("");
 const C = 2 * Math.PI * 48;
 $("arc").style.strokeDasharray = C;
+// 流れる光: 尾を 16 本の短い線に分け、頭から後ろへだんだん薄くする。1 周 2.4 秒。動きを減らす設定では先端に止める
+const BEAM = { lap: 2400, tail: 80 / 360 * C, n: 16 };
+$("beam").innerHTML = Array.from({ length: BEAM.n }, () => `<circle cx="60" cy="60" r="48" class="gl" stroke-width="16"/><circle cx="60" cy="60" r="48" stroke="#fff" stroke-width="3.8"/>`).join("") + `<circle cx="60" cy="60" r="48" class="hd" stroke="#fff" stroke-width="9" stroke-linecap="round"/>`;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function beam(t) {
+  const now = Date.now(), on = S.end > now, frac = on ? Math.max(0, Math.min(1, (S.end - now) / (S.total * MIN))) : 0;
+  const bit = S.skin % 5 === 4, len = C * frac, show = on && len > C * 6 / 360;
+  $("beam").style.display = show && !bit ? "" : "none";
+  $("bbeam").style.display = on && bit ? "" : "none";
+  const ph = still ? 0.9999 : (t % BEAM.lap) / BEAM.lap;
+  if (show && !bit) {
+    const head = len * ph, tl = Math.min(BEAM.tail, len), step = tl / BEAM.n, glow = getComputedStyle($("phone")).getPropertyValue("--a1").trim(), cs = $("beam").children;
+    for (let i = 0; i < BEAM.n; i++) {
+      const hi = head - step * i, lo = Math.max(0, head - step * (i + 1)), p = 1 - i / BEAM.n, w = Math.max(0, hi - lo);
+      for (const [el, op] of [[cs[2 * i], 0.3 * p], [cs[2 * i + 1], 0.85 * p * p]]) {
+        el.style.strokeDasharray = `${w} ${C}`; el.style.strokeDashoffset = -lo; el.style.opacity = hi > 0 ? op : 0;
+        if (el.classList.contains("gl")) el.setAttribute("stroke", glow);
+      }
+    }
+    const hd = cs[2 * BEAM.n]; hd.style.strokeDasharray = `0.01 ${C}`; hd.style.strokeDashoffset = -head;
+  }
+  if (on && bit) {
+    const lit = Math.ceil(frac * 28 - 1e-6), h = Math.min(lit - 1, Math.floor(ph * lit));
+    [...$("bbeam").children].forEach((r, k) => {
+      const i = h - k; r.style.display = i >= 0 ? "" : "none";
+      const a = i / 28 * 2 * Math.PI; r.setAttribute("x", 60 + 48 * Math.cos(a) - 3.5); r.setAttribute("y", 60 + 48 * Math.sin(a) - 3.5);
+    });
+  }
+  requestAnimationFrame(beam);
+}
+requestAnimationFrame(beam);
 
 function skin() {
   const [k, n] = SKINS[S.skin % 5], cs = () => getComputedStyle($("phone"));
