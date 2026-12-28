@@ -87,7 +87,11 @@ fun App(openTimerKey: Int = 0) {
             bootOnOpen = bootOnOpen, onBootShown = { bootOnOpen = false },
         )
     } else {
-        PickerScreen(data, onSkin = { update(data.copy(skin = (data.skin + 1).mod(SKINS.size))) }) { min ->
+        PickerScreen(
+            data,
+            onSkin = { update(data.copy(skin = (data.skin + 1).mod(SKINS.size))) },
+            onRingFx = { update(data.copy(ringFx = RingFx.of(data.ringFx).next().ordinal)) },
+        ) { min ->
             // 新しい時間を選んだら、前のタイマーは止めて、その時間ですぐスタートする
             stopRing()
             val e = System.currentTimeMillis() + min * 60_000L

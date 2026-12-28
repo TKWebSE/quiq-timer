@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -236,7 +237,7 @@ fun TimerScreen(
             // リングは、上の帯とボタンの間の空きいっぱいに大きくする(画面の大きさに合わせる)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val d = minOf(maxWidth, maxHeight)
-                Dial(skin, frac, done, running, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
+                Dial(skin, RingFx.of(data.ringFx), frac, done, running, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
             }
             Controls(
                 skin = skin,
@@ -316,6 +317,19 @@ private fun DrawScope.burst(p: Float, c1: Color, c2: Color, r: Float) {
 }
 
 /**
+ * オーロラ(参考動画の Voice から)。虹色のやわらかい光を、外ほど太く薄く 3 重に重ねる。
+ * turn は色の回転(度)、breath は光の強さ(0.3〜1)。
+ */
+private fun DrawScope.drawAurora(c: Offset, r: Float, stroke: Float, sweep: Float, turn: Float, breath: Float) {
+    rotate(turn, c) {
+        val rb = Brush.sweepGradient(Aurora.HUES, c)
+        for ((w, al) in Aurora.HALO) {
+            drawArc(rb, -90f - turn, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = al * breath, style = Stroke(stroke * w, cap = StrokeCap.Round))
+        }
+    }
+}
+
+/**
  * 流れる光(参考動画の Border beam)。残りの弧の上を、白い頭と色のにじむ尾が走る。
  * phase が null(動きを減らす設定)のときは、光を弧の先端に止めて置く。
  */
@@ -340,11 +354,14 @@ private fun DrawScope.drawBeam(c: Offset, r: Float, stroke: Float, sweep: Float,
 
 /**
  * リング: 時間が減るとグラデーションの弧が欠けていく。光のにじみ、目盛り、ゆっくり回る点線つき。
- * 動いている間は、残りの弧の上を光の筋が走る(Beam)。8BIT では光るブロックが 1 つずつ白く光って進む。
+ * 光り方(fx)は流れる光・オーロラ・両方の 3 つ。
+ * 流れる光: 動いている間は、残りの弧の上を光の筋が走る(Beam)。8BIT では光るブロックが 1 つずつ白く光って進む。
+ * オーロラ: 弧のまわりに虹色のやわらかい光が息をするように広がる(AURORA だけのときは弧も虹色)。8BIT ではブロックが虹色に移り変わる。
  */
 @Composable
 private fun Dial(
     skin: Skin,
+    fx: RingFx,
     frac: Float,
     done: Boolean,
     running: Boolean,
@@ -367,7 +384,11 @@ private fun Dial(
     val beamPhase by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(Beam.LAP_MS, easing = LinearEasing)), label = "beam")
     val ctx = LocalContext.current
     val still = remember { Beam.reduceMotion(ctx) }
-    val beamOn = running && !done
+    val beamOn = running && !done && fx.beam
+    // オーロラの色の回転と、光のふくらみ。動きを減らす設定なら止める
+    val auroraTurn by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(Aurora.TURN_MS, easing = LinearEasing)), label = "aurora")
+    val auroraBreath by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(Aurora.BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val auroraOn = !done && fx.aurora
     val shown by animateFloatAsState(frac, tween(250), label = "frac")
     // ± で目盛りが 1 目盛り(6 度)ずつ回る。行きすぎて戻る、ダイヤルらしい動き
     val tickRot by animateFloatAsState(knob * 6f, spring(dampingRatio = 0.35f, stiffness = 400f), label = "knob")
@@ -422,7 +443,9 @@ private fun Dial(
                 val lit = ceil(shown * charge.value * n - 1e-4f).toInt()
                 for (i in 0 until n) {
                     val a = Math.toRadians(i * 360.0 / n - 90.0)
-                    val col = if (i < lit) (if (done) skin.alert else lerp(skin.a1, skin.a2, i / (n - 1f))) else skin.track
+                    val shift = if (still) 0f else floor(auroraTurn / 360f * n) / n
+                    val lin = if (auroraOn) Aurora.blockHue(i, n, shift) else lerp(skin.a1, skin.a2, i / (n - 1f))
+                    val col = if (i < lit) (if (done) skin.alert else lin) else skin.track
                     drawRect(col, Offset(c.x + r * cos(a).toFloat() - q / 2, c.y + r * sin(a).toFloat() - q / 2), Size(q, q))
                 }
                 // 流れる光の 8BIT 版: 光っているブロックの上を、白いブロックがひとつずつ進む(すぐ後ろは半分の明るさ)
@@ -460,9 +483,22 @@ private fun Dial(
                 // リングの内側の、厚みのあるガラスの円盤(数字の下地)
                 drawGlassDisc(c, r - stroke - 14.dp.toPx(), skin, skin.a2)
                 drawCircle(skin.track, r, c, style = Stroke(stroke))
-                val brush: Brush = if (done) SolidColor(skin.alert) else Brush.linearGradient(listOf(skin.a1, skin.a2, skin.a3))
                 val sweep = 360f * shown * charge.value
-                if (sweep > 0.3f) {
+                val turn = if (still) 0f else auroraTurn
+                // オーロラ: 弧の外側に、虹色のやわらかい光を太く薄く重ねる
+                if (auroraOn && sweep > 0.3f) drawAurora(c, r + stroke * 0.3f, stroke, sweep, turn, if (still) 0.8f else auroraBreath)
+                if (fx == RingFx.AURORA && !done && sweep > 0.3f) {
+                    // オーロラだけのときは弧そのものも虹色にし、まんなかに白い細い芯を通す
+                    rotate(turn, c) {
+                        val rb = Brush.sweepGradient(Aurora.HUES, c)
+                        listOf(stroke * 2f to 0.22f, stroke to 1f).forEach { (w, al) ->
+                            drawArc(rb, -90f - turn, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = al, style = Stroke(w, cap = StrokeCap.Round))
+                        }
+                    }
+                    drawArc(Color.White, -90f, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = 0.55f, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
+                }
+                val brush: Brush = if (done) SolidColor(skin.alert) else Brush.linearGradient(listOf(skin.a1, skin.a2, skin.a3))
+                if (sweep > 0.3f && (fx != RingFx.AURORA || done)) {
                     // 太く薄い弧を重ねて、ネオンの光のにじみにする
                     listOf(stroke * 3f to 0.10f, stroke * 2f to 0.22f, stroke to 1f).forEach { (w, al) ->
                         drawArc(
