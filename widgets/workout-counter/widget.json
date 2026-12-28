@@ -1,0 +1,35 @@
+{
+ "harness": "2.0",
+ "platform": "android",
+ "name": "筋トレカウンター",
+ "prompt": "Claude ウィジェットを作成してください：筋トレ回数カウンター Change: 種目を分ける。スクワットは50回を1セット(+50)、ダンベル上げは+5。散歩時間も開始・終了ボタンで記録したい。月とかで振り返りができると良い、週もいい。 Change: 睡眠ボタンも追加して、記録をGoogleスプレッドシート「活動ログ」に書き込む。 Change: 睡眠とか散歩とかの文字がみえずらい Change: アイコンとかできる？ Change: 文字やボタンが小さくて見にくいので大きくし、一度に出す項目を減らす。 Change: ドパガキが喜びそうな感じで。記録の置き場をスプレッドシートからSupabaseの新しいプロジェクトに変える。 Change: レベルとかいらない。何も足さない、記録とボタンだけ。 Change: 一番大きい表示にしたけどグラフが表示されない。",
+ "look": {
+  "level": 4,
+  "style": "Plain counts",
+  "move": "split",
+  "idea": "今日のスクワット・ダンベル・散歩・睡眠と週や月の振り返り",
+  "hero": "種目ごとの今日の回数と散歩・睡眠の時間",
+  "archetype": "number",
+  "palette": "deep teal ground, white ink, mint accent, yellow for running timers and send; darker teal in dark mode",
+  "type": "default, hero 28 Bold, values 28 and 34 Bold, names 15 SemiBold white, buttons 17 Bold"
+ },
+ "hosts": [],
+ "connector": {
+  "name": "Supabase",
+  "tools": [
+   "execute_sql"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": "second"
+  }
+ ]
+}
