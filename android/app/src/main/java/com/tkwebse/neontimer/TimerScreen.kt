@@ -76,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** 残り時間を m:ss(1 時間以上は h:mm:ss)で表す。 */
 private fun clock(ms: Long): String {
@@ -235,7 +236,7 @@ fun TimerScreen(
             // リングは、上の帯とボタンの間の空きいっぱいに大きくする(画面の大きさに合わせる)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val d = minOf(maxWidth, maxHeight)
-                Dial(skin, frac, done, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
+                Dial(skin, frac, done, running, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
             }
             Controls(
                 skin = skin,
@@ -314,12 +315,39 @@ private fun DrawScope.burst(p: Float, c1: Color, c2: Color, r: Float) {
     }
 }
 
-/** リング: 時間が減るとグラデーションの弧が欠けていく。光のにじみ、目盛り、ゆっくり回る点線つき。 */
+/**
+ * 流れる光(参考動画の Border beam)。残りの弧の上を、白い頭と色のにじむ尾が走る。
+ * phase が null(動きを減らす設定)のときは、光を弧の先端に止めて置く。
+ */
+private fun DrawScope.drawBeam(c: Offset, r: Float, stroke: Float, sweep: Float, phase: Float?, glow: Color) {
+    val start = -90f
+    val head = if (phase == null) start + sweep else Beam.head(start, sweep, phase)
+    val topLeft = Offset(c.x - r, c.y - r)
+    val box = Size(r * 2, r * 2)
+    for (s in Beam.tail(start, sweep, head)) {
+        val p = sqrt(s.strength)
+        drawArc(glow, s.start, s.sweep, false, topLeft, box, alpha = 0.30f * p, style = Stroke(stroke * 2.4f))
+        drawArc(Color.White, s.start, s.sweep, false, topLeft, box, alpha = 0.85f * s.strength, style = Stroke(stroke * 0.55f))
+    }
+    val a = Math.toRadians(head.toDouble())
+    val hp = Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat())
+    val hr = stroke * 2.2f
+    drawCircle(
+        Brush.radialGradient(0f to Color.White.copy(alpha = 0.95f), 0.35f to glow.copy(alpha = 0.55f), 1f to Color.Transparent, center = hp, radius = hr),
+        hr, hp,
+    )
+}
+
+/**
+ * リング: 時間が減るとグラデーションの弧が欠けていく。光のにじみ、目盛り、ゆっくり回る点線つき。
+ * 動いている間は、残りの弧の上を光の筋が走る(Beam)。8BIT では光るブロックが 1 つずつ白く光って進む。
+ */
 @Composable
 private fun Dial(
     skin: Skin,
     frac: Float,
     done: Boolean,
+    running: Boolean,
     time: String,
     font: FontFamily,
     bootKey: Int,
@@ -335,6 +363,11 @@ private fun Dial(
     val inf = rememberInfiniteTransition(label = "dial")
     val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "spin")
     val blink by inf.animateFloat(1f, 0.25f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "blink")
+    // 流れる光の進み具合(0→1 をくり返す)。動きを減らす設定なら光は止めて先端に置く
+    val beamPhase by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(Beam.LAP_MS, easing = LinearEasing)), label = "beam")
+    val ctx = LocalContext.current
+    val still = remember { Beam.reduceMotion(ctx) }
+    val beamOn = running && !done
     val shown by animateFloatAsState(frac, tween(250), label = "frac")
     // ± で目盛りが 1 目盛り(6 度)ずつ回る。行きすぎて戻る、ダイヤルらしい動き
     val tickRot by animateFloatAsState(knob * 6f, spring(dampingRatio = 0.35f, stiffness = 400f), label = "knob")
@@ -392,6 +425,15 @@ private fun Dial(
                     val col = if (i < lit) (if (done) skin.alert else lerp(skin.a1, skin.a2, i / (n - 1f))) else skin.track
                     drawRect(col, Offset(c.x + r * cos(a).toFloat() - q / 2, c.y + r * sin(a).toFloat() - q / 2), Size(q, q))
                 }
+                // 流れる光の 8BIT 版: 光っているブロックの上を、白いブロックがひとつずつ進む(すぐ後ろは半分の明るさ)
+                if (beamOn) {
+                    val h = if (still) lit - 1 else Beam.block(lit, beamPhase)
+                    for ((i, al) in listOf(h to 0.9f, h - 1 to 0.45f)) {
+                        if (i < 0) continue
+                        val a = Math.toRadians(i * 360.0 / n - 90.0)
+                        drawRect(Color.White.copy(alpha = al), Offset(c.x + r * cos(a).toFloat() - q / 2, c.y + r * sin(a).toFloat() - q / 2), Size(q, q))
+                    }
+                }
                 rotate((spin / 30f).toInt() * 30f, c) {
                     drawCircle(
                         skin.a3.copy(alpha = 0.7f), r - q * 1.6f, c,
@@ -435,6 +477,7 @@ private fun Dial(
                         )
                     }
                 }
+                if (beamOn && sweep >= Beam.MIN_SWEEP) drawBeam(c, r, stroke, sweep, if (still) null else beamPhase, skin.a1)
                 rotate(spin, c) {
                     drawCircle(
                         skin.a2.copy(alpha = 0.6f), r - stroke - 10.dp.toPx(), c,
