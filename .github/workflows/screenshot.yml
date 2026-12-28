@@ -3,6 +3,8 @@ name: Screenshot (temporary)
 on:
   push:
     branches: ["tmp/screenshot"]
+permissions:
+  contents: write
 jobs:
   shot:
     runs-on: ubuntu-latest
@@ -37,7 +39,12 @@ jobs:
             sleep 10
             adb exec-out screencap -p > shots/list-neon.png
             adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml shots/ui.xml || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots/
+      - name: Save shots to a branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout -q --orphan tmp/screenshot-out
+          git rm -rfq --cached .
+          git add -f shots
+          git commit -qm "screenshots"
+          git push -qf origin tmp/screenshot-out
