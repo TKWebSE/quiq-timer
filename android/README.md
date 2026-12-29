@@ -59,3 +59,11 @@ app/src/main/assets/fonts/PressStart2P-Regular.ttf ← 8BIT の数字
 | `RingGate.kt` | 鳴らしてよいかの判断(同じ終了を二重に鳴らさない)。`app/src/test` に単体テスト |
 | `Sound.kt` | 効果音(ポン・起動音)、振動、時間切れのアラーム |
 | `TimerStore.kt` | 状態の保存 |
+
+## リリース版と署名鍵
+
+GitHub の Build APK は、非公開シークレット `NEON_KEYSTORE_BASE64`・`NEON_KEYSTORE_PASSWORD`・`NEON_KEY_ALIAS`・`NEON_KEY_PASSWORD` があれば、その固定の鍵で署名したリリース版を作り、main では Releases の apk-latest に置きます。鍵が同じなので、新しい版をそのまま上書きインストールできます。versionCode は CI の実行番号です。
+
+シークレットが無いあいだは従来どおりデバッグ版(ビルドごとに鍵が変わり上書きできない)を作り、リリース版の組み立てだけを使い捨ての鍵で確かめます。
+
+鍵の登録は一度だけ、`gh auth login` 済みのパソコンで `android/scripts/setup-release-key.sh` を実行します。鍵とパスワードの控えは `~/neon-timer-release-key/` に残り、画面には出ません。登録後に初めてリリース版を入れるときは、いまのデバッグ版を一度アンインストールしてください(鍵が違うため)。
