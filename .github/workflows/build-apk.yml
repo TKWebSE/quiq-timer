@@ -32,13 +32,45 @@ jobs:
       # Gradle 本体と依存ライブラリをキャッシュして 2 回目以降を速くする
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests and debug APK
+      # 固定のリリース鍵が登録されていれば、その鍵で署名したリリース版を作る。
+      # 無いときは従来どおりデバッグ版(ビルドごとに鍵が変わる)を作り、リリース版の組み立てだけを使い捨ての鍵で試す。
+      - name: Release key
+        id: key
+        env:
+          NEON_KEYSTORE_BASE64: ${{ secrets.NEON_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$NEON_KEYSTORE_BASE64" ]; then
+            printf '%s' "$NEON_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=release-key-missing::リリース鍵が未登録のため、デバッグ版を作ります"
+          fi
+
+      - name: Unit tests and APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          HAS_KEY: ${{ steps.key.outputs.present }}
+          NEON_KEYSTORE_PASSWORD: ${{ secrets.NEON_KEYSTORE_PASSWORD }}
+          NEON_KEY_ALIAS: ${{ secrets.NEON_KEY_ALIAS }}
+          NEON_KEY_PASSWORD: ${{ secrets.NEON_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
-
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
+          if [ "$HAS_KEY" = "true" ]; then
+            NEON_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon testDebugUnitTest assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk neon-timer.apk
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
+            # リリース版の組み立てが通るかだけを、使い捨ての鍵で確かめる(成果物には使わない)
+            export TRIAL_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/trial.jks" -storetype PKCS12 -alias trial -keyalg RSA -keysize 2048 \
+              -validity 1 -dname "CN=trial" -storepass:env TRIAL_PASS -keypass:env TRIAL_PASS >/dev/null
+            NEON_KEYSTORE_FILE="$RUNNER_TEMP/trial.jks" NEON_KEYSTORE_PASSWORD="$TRIAL_PASS" NEON_KEY_ALIAS=trial \
+              NEON_KEY_PASSWORD="$TRIAL_PASS" ./gradlew --no-daemon assembleRelease
+            rm -f "$RUNNER_TEMP/trial.jks"
+          fi
+          rm -f "$RUNNER_TEMP/release.jks"
 
       # 署名鍵が「最新ビルド」(apk-latest)と同じか確かめる。違うと、入っているアプリに上書きできない
       - name: Check signing key
@@ -48,6 +80,8 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256 digest' | awk '{print $NF}'; }
           new=$(cert neon-timer.apk)
+          debuggable=$("$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer manifest debuggable neon-timer.apk || echo unknown)
+          echo "::notice title=debuggable::$debuggable"
           echo "::notice title=signing-key-this-build::$new"
           if gh release download apk-latest -R "$GITHUB_REPOSITORY" -p neon-timer.apk -O prev.apk; then
             old=$(cert prev.apk)

@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 固定のリリース鍵(CI の非公開シークレットから渡す)。無いときは従来どおりデバッグ版だけを作る。
+val releaseKeystore: String? = System.getenv("NEON_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.tkwebse.neontimer"
     compileSdk = 34
@@ -12,13 +15,28 @@ android {
         applicationId = "com.tkwebse.neontimer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        // CI では実行番号を入れ、新しいビルドほど大きくする(上書き更新に必要)
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("NEON_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NEON_KEY_ALIAS")
+                keyPassword = System.getenv("NEON_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
