@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Neon Timer アプリ試作</title>
-<meta name="claude:search" content="A phone-sized working prototype of a neon countdown timer app. A time list with tabs for 1, 5 and 30 minute steps leads to a timer screen with a glowing gradient ring, minus, start and plus keys and a reset key; when time is up a notification banner drops in. Five looks: neon, synthwave, white storm, silver void and 8-bit.">
+<meta name="claude:search" content="A phone-sized working prototype of a neon countdown timer app with Liquid Glass parts. A time list with tabs for 1, 5 and 30 minute steps leads to a timer screen with a large glowing ring (a light streak, an aurora, or both), minus, start and plus keys and a reset key; when time is up a notification banner drops in. Five looks: neon, synthwave, white storm, silver void and 8-bit.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=Rajdhani:wght@600&family=Press+Start+2P&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -13,115 +13,186 @@
 html,body{height:100%;margin:0}
 body{background:#05040a;display:grid;place-items:center;font:15px/1.4 "M PLUS Rounded 1c",Rajdhani,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
-button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--a1);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.phone{--bg:#030305;--tint:#170a2e;--pt:#1a1030;--panel:#0a0a10;--ink:#fff;--soft:#8c86a8;--a1:#1ee8ff;--a2:#8a5cff;--a3:#d25cff;--alert:#ff6fae;--key:#1c1530;--trk:#241b3e;--goink:#0b0816;--num:Orbitron,sans-serif;--cut:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);--cutb:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+/* デザインの色は Android 版(android/.../Skins.kt)と同じ */
+.phone{--bg:#030305;--tint:#170a2e;--pt:#1a1030;--panel:#0a0a10;--ink:#fff;--soft:#8c86a8;--a1:#1ee8ff;--a2:#8a5cff;--a3:#d25cff;--alert:#ff6fae;--key:#1c1530;--trk:#241b3e;--goink:#0b0816;--num:Orbitron,sans-serif;
+ /* Liquid Glass の数値(Android 版 Glass.kt の GlassTokens と同じ)。暗いデザインは黒っぽい透明なガラス */
+ --g-top:rgb(255 255 255/.09);--g-bot:rgb(255 255 255/.02);--g-tint:10%;--g-sheen:.08;--g-rimT:.40;--g-rimB:.06;--g-shade:.28;--g-shadow:.45;
  position:relative;width:min(400px,100vw);height:min(860px,100dvh);overflow:hidden;color:var(--ink);
- background:linear-gradient(color-mix(in srgb,var(--a1) 5%,transparent) 1px,transparent 1px) 0 0/100% 4px,radial-gradient(ellipse at 50% 40%,var(--tint),var(--bg) 70%);transition:background .4s}
+ background:linear-gradient(color-mix(in srgb,var(--a1) 4%,transparent) 1px,transparent 1px) 0 0/100% 4px,radial-gradient(ellipse at 50% 40%,var(--tint),var(--bg) 70%);transition:background .4s}
 @media (min-width:500px) and (min-height:700px){.phone{border-radius:44px;box-shadow:0 0 0 10px #15131c,0 0 0 11px #2a2738,0 30px 80px #000}}
-.phone[data-skin=synth]{--bg:#05020a;--tint:#2a0a2a;--pt:#2a0f2e;--panel:#120616;--soft:#b48aad;--a1:#ffb347;--a2:#ff4fa0;--a3:#9b4dff;--alert:#ffe066;--key:#2a1230;--trk:#3a1a40;--goink:#120616}
-.phone[data-skin=storm]{color-scheme:light;--bg:#cfd5de;--tint:#f4f7fb;--pt:#fff;--panel:#e9edf3;--ink:#1a2230;--soft:#5f6b7d;--a1:#00a6c8;--a2:#5f7cff;--a3:#8a5cff;--alert:#e83e7f;--key:#dde3ec;--trk:#cbd3df;--goink:#fff}
-.phone[data-skin=void]{--bg:#050608;--tint:#14181f;--pt:#171a20;--panel:#0b0c0f;--soft:#8a93a0;--a1:#f4f6fa;--a2:#9aa6b8;--a3:#4fd8ff;--alert:#4fd8ff;--key:#15181e;--trk:#262a33;--goink:#0b0c0f}
-.phone[data-skin=bit]{--bg:#000;--tint:#05040b;--pt:#0a0814;--panel:#0a0814;--soft:#aaa;--a1:#29e6ff;--a2:#c45cff;--a3:#ff77d0;--alert:#ff77d0;--key:#000;--trk:#1a1530;--goink:#000;--num:"Press Start 2P",monospace;--cut:none;--cutb:none}
+.phone[data-skin=synth]{--bg:#05020a;--tint:#2a0a2a;--pt:#2a0f2e;--panel:#120616;--soft:#9a6f95;--a1:#ffb347;--a2:#ff4fa0;--a3:#9b4dff;--alert:#ffe066;--key:#2a1230;--trk:#3a1a40;--goink:#120616}
+/* STORM は白い背景なので、白っぽい透明なガラス */
+.phone[data-skin=storm]{color-scheme:light;--bg:#cfd5de;--tint:#f4f7fb;--pt:#fff;--panel:#e9edf3;--ink:#1a2230;--soft:#6b7688;--a1:#00b4d8;--a2:#5f7cff;--a3:#8a5cff;--alert:#ff4f8b;--key:#dde3ec;--trk:#cbd3df;--goink:#2a2380;
+ --g-top:rgb(255 255 255/.78);--g-bot:rgb(255 255 255/.45);--g-tint:8%;--g-sheen:.55;--g-rimT:.95;--g-rimB:.25;--g-shade:.08;--g-shadow:.14}
+.phone[data-skin=void]{--bg:#050608;--tint:#14181f;--pt:#171a20;--panel:#0b0c0f;--soft:#7d848f;--a1:#f4f6fa;--a2:#9aa6b8;--a3:#4fd8ff;--alert:#4fd8ff;--key:#15181e;--trk:#262a33;--goink:#0b0c0f}
+.phone[data-skin=bit]{--bg:#000;--tint:#05040b;--pt:#0a0814;--panel:#0a0814;--soft:#aaa;--a1:#29e6ff;--a2:#c45cff;--a3:#ff77d0;--alert:#ff77d0;--key:#000;--trk:#1a1530;--goink:#fff;--num:"Press Start 2P",monospace}
 .bar{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 13px Rajdhani,sans-serif;color:var(--soft)}
-.screen{position:absolute;inset:34px 0 0;display:grid;place-items:center;padding:12px 16px 24px;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.screen{position:absolute;inset:34px 0 0;display:grid;place-items:center;padding:6px 12px 12px;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
 .screen.off{pointer-events:none;opacity:0}
+/* 見ていない画面は、切り替えの動きが終わったら描かない(リングやボタンの光の動きを止めて、電池を減らさない) */
+.screen.gone{content-visibility:hidden}
 #list.off{transform:translateX(-30%)}#timer.off{transform:translateX(30%)}
-.panel{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:16px;padding:22px 18px;background:linear-gradient(170deg,var(--pt),var(--panel) 60%);clip-path:var(--cutb)}
-.panel::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--a2),transparent 45%) top/100% 2px no-repeat,linear-gradient(270deg,var(--a1),transparent 45%) bottom/100% 2px no-repeat}
-[data-skin=bit] .panel{box-shadow:inset 0 0 0 4px #000,inset 0 0 0 8px #fff;padding:28px 24px}
-[data-skin=bit] .panel::before{display:none}
-.hud{display:flex;justify-content:space-between;align-items:center;font:500 11px Orbitron,monospace;letter-spacing:.22em;color:var(--soft);min-height:36px}
+
+/* ── Liquid Glass ──
+   ぼかし(backdrop-filter)は使わず、塗りの重ね方だけで「透けて見える・上辺が光る・下に影があって厚い」を作る(Android 版と同じ作り方で、描く負担も小さい)。
+   重ねる順(上から): 押したときの光 / 上半分の反射 / 下の内側の影 / 部品ごとの色 / デザインの色 / ガラスの本体 / ガラス越しに見える下の影。光る縁は ::after。
+   --gt: ガラスに混ぜる色 / --lift: 下の影の深さ / --glow: まわりのほのかな光 */
+.glass{--gt:var(--a1);--lift:4px;--lk:1;--sk:1;--gfill:linear-gradient(#0000,#0000);--gpress:linear-gradient(#0000,#0000);--d:calc(var(--lift) * var(--lk));
+ --gbase:linear-gradient(rgb(255 255 255/calc(var(--g-sheen) * var(--sk))),#0000 50%),
+  linear-gradient(#0000 55%,rgb(0 0 0/var(--g-shade))),
+  var(--gfill),
+  linear-gradient(color-mix(in srgb,var(--gt) var(--g-tint),transparent) 0 0),
+  linear-gradient(var(--g-top),var(--g-bot)),
+  linear-gradient(#0000 calc(var(--d) * .5),rgb(0 0 0/calc(var(--g-shadow) * .5)) 0 var(--d),rgb(0 0 0/calc(var(--g-shadow) - var(--g-shadow) * var(--g-shadow) * .25)) 0);
+ position:relative;border-radius:18px;background:var(--gpress),var(--gbase);
+ box-shadow:0 var(--d) 0 rgb(0 0 0/calc(var(--g-shadow) * .5)),0 calc(var(--d) * .5) 0 rgb(0 0 0/calc(var(--g-shadow) * .5)),var(--glow,0 0 #0000)}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--rimw,1px);pointer-events:none;
+ background:var(--rim,linear-gradient(rgb(255 255 255/var(--g-rimT)),rgb(255 255 255/var(--g-rimB))));
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* 押すと沈む: 影が縮み、反射が弱まり、色がうっすら光る */
+.glass.prs,.glass:active{--lk:.3;--sk:.4;--gpress:linear-gradient(color-mix(in srgb,var(--gt) 12%,transparent) 0 0)}
+/* 8BIT はドットの見た目のまま(ガラスにしない) */
+[data-skin=bit] .glass{border-radius:0;background:var(--key);box-shadow:inset 0 0 0 3px #fff}
+[data-skin=bit] .glass::after{display:none}
+
+/* パネル: 大きな暗いガラスの板。奥にデザインの色のほのかな光を 2 つ置いて、上の部品のガラスが透けて見えるようにする(光は動かさない) */
+.panel{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:16px;padding:22px 18px;border-radius:28px;
+ background:linear-gradient(rgb(255 255 255/var(--g-sheen)),#0000 50%),linear-gradient(#0000 55%,rgb(0 0 0/var(--g-shade))),
+  radial-gradient(circle at 0 20%,color-mix(in srgb,var(--a1) 10%,transparent),#0000 90vmin),
+  radial-gradient(circle at 100% 80%,color-mix(in srgb,var(--a3) 10%,transparent),#0000 90vmin),
+  linear-gradient(var(--pt),var(--panel))}
+.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(rgb(255 255 255/var(--g-rimT)),rgb(255 255 255/var(--g-rimB)));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+[data-skin=bit] .panel{border-radius:0;background:linear-gradient(var(--pt),var(--panel));box-shadow:inset 0 0 0 4px #fff;padding:28px 24px}
+[data-skin=bit] .panel::after{display:none}
+
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 11px Orbitron,monospace;letter-spacing:.22em;color:var(--soft);min-height:44px}
+.hud>span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-skin=bit] .hud{font:9px "Press Start 2P",monospace;letter-spacing:0}
-.hud b{font-weight:500;color:var(--a1);text-shadow:0 0 8px var(--a1)}
-.hud .tap{padding:8px 4px;color:var(--a1)}
-.dots{display:flex;gap:6px;padding:10px}.dots i{width:7px;height:7px;transform:rotate(45deg);background:var(--trk)}.dots i.on{background:var(--a2);box-shadow:0 0 8px var(--a2)}
+.hud b{font-weight:500;color:var(--a1);text-shadow:0 0 6px var(--a1)}
+/* 上の帯のボタン: 丸いガラスの札。押せる範囲は高さ約 44px */
+.chip{--lift:2px;border-radius:999px;min-height:42px;padding:0 14px;display:inline-flex;align-items:center;gap:5px;color:var(--ink-chip,var(--a1));letter-spacing:.14em;text-shadow:0 0 6px var(--a1);white-space:nowrap}
+.hud .chips{display:flex;gap:8px}
+[data-skin=storm] .chip{text-shadow:none}
+[data-skin=bit] .chip{background:none;box-shadow:none;padding:0 6px;color:var(--a1)}
+.dots i{width:7px;height:7px;transform:rotate(45deg);background:var(--trk)}.dots i.on{background:var(--a2);box-shadow:0 0 8px var(--a2)}
 [data-skin=bit] .dots i{transform:none}
-.k{position:relative;display:grid;place-items:center;min-height:56px;background:var(--key);clip-path:var(--cut);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a1) 35%,transparent);transition:transform .12s cubic-bezier(.3,1.7,.5,1),filter .12s;user-select:none}
-.k:active,.k.prs{transform:scale(.92);filter:brightness(1.5);transition-duration:.04s}
-.k:disabled{opacity:.35}
-[data-skin=bit] .k{box-shadow:inset 0 0 0 3px #fff}
-[data-skin=bit] .k:active,[data-skin=bit] .k.prs{transform:translate(3px,3px);filter:invert(1)}
+.k{display:grid;place-items:center;user-select:none;transition:transform .14s cubic-bezier(.3,1.7,.5,1)}
+.k.prs,.k:active,.chip.prs{transform:translateY(2px) scale(.96);transition-duration:.04s}
+.k:disabled{opacity:.3;animation:none}
+[data-skin=bit] .k.prs,[data-skin=bit] .k:active{transform:translate(3px,3px) scale(.92);filter:brightness(.7)}
 </style>
 <div class="phone" id="phone" data-skin="neon">
   <div class="bar"><span id="clk">2:14</span><span>▮▮▮ 5G 87%</span></div>
 
   <style>
   .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .tab{min-height:46px;font-weight:800;font-size:14px;color:var(--a1)}
-  .tab[aria-selected=true]{background:linear-gradient(110deg,var(--a1),var(--a2) 60%,var(--a3));color:var(--goink);box-shadow:none}
-  .pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -4px}
+  /* タブ: 選んでいるタブはデザインのグラデーションが透けた明るいガラス、ほかは暗いガラス */
+  .tab{--lift:2px;min-height:48px;border-radius:16px;font-weight:800;font-size:14px;color:var(--ink-tab,var(--a1))}
+  .tab[aria-selected=true]{--lift:4px;--gfill:linear-gradient(90deg,color-mix(in srgb,var(--a1) 30%,transparent),color-mix(in srgb,var(--a2) 30%,transparent),color-mix(in srgb,var(--a3) 30%,transparent));color:#fff}
+  [data-skin=storm] .tab[aria-selected=true]{color:var(--goink)}
+  [data-skin=bit] .tab{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a1) 30%,transparent);color:var(--a1)}
+  [data-skin=bit] .tab[aria-selected=true]{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));color:var(--goink);box-shadow:none}
+  .pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -8px}
   .pages::-webkit-scrollbar{display:none}
-  .page{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:2px 4px 8px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
-  .row{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 18px;font-size:19px;font-weight:800;text-align:left}
-  .row span{color:var(--a1);font-size:14px;text-shadow:0 0 8px var(--a1)}
-  .row.cur{box-shadow:inset 0 0 0 2px var(--a2),0 0 14px color-mix(in srgb,var(--a2) 40%,transparent)}
+  .page{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:2px 8px 10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+  /* 一覧の 1 行(ガラスの板): 左に番号、光る大きな数字と単位、長さのゲージ、右にガラスの丸い ▶。左端に発光ライン */
+  .row{--lift:3px;--line:linear-gradient(90deg,color-mix(in srgb,var(--a1) 35%,transparent) 0 3px,#0000 0);flex:none;display:flex;align-items:center;gap:14px;min-height:68px;padding:0 14px 0 16px;border-radius:20px;text-align:left;
+   background:var(--line),var(--gpress),var(--gbase)}
+  .row.prs,.row:active{--gpress:linear-gradient(color-mix(in srgb,var(--a1) 18%,transparent) 0 0)}
+  .row .no{width:30px;font:500 11px Orbitron,monospace;letter-spacing:.05em;color:color-mix(in srgb,var(--soft) 70%,transparent);font-style:normal}
+  .row .rv{flex:1;display:flex;flex-direction:column;gap:6px}
+  .row .rn{display:flex;align-items:baseline;gap:6px}
+  .row .rn b{font:800 26px/1 Orbitron,monospace;color:var(--ink);text-shadow:0 0 6px color-mix(in srgb,var(--a1) 45%,transparent)}
+  .row .rn small{font:800 11px Orbitron,monospace;letter-spacing:.18em;color:var(--ink-unit,var(--soft))}
+  .row .gauge{height:3px;background:var(--trk)}
+  .row .gauge i{display:block;height:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--a1) 60%,transparent),color-mix(in srgb,var(--a2) 60%,transparent))}
+  .row .set{display:none;padding:2px 8px;border-radius:999px;font:800 10px Orbitron,monospace;letter-spacing:.1em;font-style:normal;color:var(--goink);background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3))}
+  .row .play{--lift:2px;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--a1);text-shadow:0 0 7px var(--a1)}
+  [data-skin=storm] .row .rn b,[data-skin=storm] .row .play{text-shadow:none}
+  /* 今の設定の行: 色の透けた明るいガラスとグラデーションの縁で浮かび、「SET」の札がつく */
+  .row.cur{--lift:4px;--gfill:linear-gradient(90deg,color-mix(in srgb,var(--a1) 16%,transparent),color-mix(in srgb,var(--a2) 6%,transparent),#0000);--rim:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));--rimw:1.5px;
+   --line:linear-gradient(90deg,#0000 3px,#0000 0),linear-gradient(var(--a1),var(--a2) 50%,var(--a3)) 0 0/3px 100% no-repeat}
+  .row.cur .rn b{text-shadow:0 0 11px color-mix(in srgb,var(--a1) 90%,transparent)}
+  .row.cur .rn small{color:var(--ink-unitcur,var(--a1))}
+  .row.cur .gauge i{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3))}
+  .row.cur .set{display:block}
+  .row.cur .play{--gt:var(--a2);color:var(--a2)}
+  [data-skin=bit] .row{background:var(--key);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a1) 25%,transparent)}
+  [data-skin=bit] .row.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--a1) 22%,transparent),color-mix(in srgb,var(--a2) 10%,transparent),var(--key));box-shadow:inset 0 0 0 1px var(--a1)}
+  [data-skin=bit] .row .rn b,[data-skin=bit] .row .rn small,[data-skin=bit] .row .no,[data-skin=bit] .row .set{font-family:"Press Start 2P",monospace;letter-spacing:0}
+  [data-skin=bit] .row .rn b{font-size:18px;text-shadow:3px 3px 0 #000}
+  [data-skin=bit] .row .no,[data-skin=bit] .row .rn small,[data-skin=bit] .row .set{font-size:8px}
+  [data-skin=bit] .row .set{border-radius:0}
+  [data-skin=bit] .row .play{border-radius:0;background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a1) 50%,transparent)}
   </style>
   <section class="screen" id="list">
     <div class="panel">
-      <div class="hud"><span>SELECT TIME</span><span><button class="tap" id="fxL" aria-label="リングの光り方を切り替え">✦ BEAM</button> <button class="tap" id="skinL">◆ NEON</button></span></div>
+      <div class="hud"><span>SELECT TIME</span><span class="chips"><button class="chip glass" id="fxL" aria-label="リングの光り方を切り替え">✦ BEAM</button><button class="chip glass" id="skinL" aria-label="デザインを切り替え">◆ NEON</button></span></div>
       <div class="tabs" role="tablist" id="tabs"></div>
       <div class="pages" id="pages"></div>
     </div>
   </section>
 
   <style>
-  .dial{position:relative;width:min(270px,62vw,38dvh);aspect-ratio:1;margin:0 auto}
-  .dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
-  #arc{transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 4px var(--a2)) drop-shadow(0 0 14px var(--a2))}
+  /* リングは、上の帯とボタンの間の空きいっぱいに大きくする(Android 版と同じ) */
+  .dwrap{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+  .dial{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;container-type:inline-size}
+  /* リングとオーロラは毎フレーム描き直すので別の層にして、下のパネルやガラスを描き直さずに済ませる */
+  .dial svg{will-change:transform;position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  #arcs circle{transition:stroke-dashoffset .25s linear}
+  .done #arcs{animation:blink .8s steps(2) infinite}
+  /* リングの内側の、厚みのあるガラスの円盤(数字の下地) */
+  .disc{--gt:var(--a2);--lift:3px;position:absolute;left:50%;top:50%;width:63%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+  [data-skin=bit] .disc{display:none}
   /* 流れる光(参考動画の Border beam): 動いている間、残りの弧の上を光の筋が走る */
   #beam circle{fill:none;stroke-linecap:butt}
+  #beam .hd,#beam .hg{stroke-linecap:round}
   /* オーロラ(参考動画の Voice から): 弧のまわりに虹色のやわらかい光。残りの弧の長さだけ見せる */
-  .aura{position:absolute;inset:-6%;border-radius:50%;pointer-events:none;display:none;background:conic-gradient(from var(--turn,0deg),#1ee8ff,#5cffb0,#ffd65c,#ff5cc8,#b05cff,#1ee8ff);-webkit-mask:radial-gradient(closest-side,transparent 60%,#000 68%,#000 76%,transparent 86%),conic-gradient(#000 var(--sw,360deg),transparent 0);-webkit-mask-composite:source-in;mask:radial-gradient(closest-side,transparent 60%,#000 68%,#000 76%,transparent 86%),conic-gradient(#000 var(--sw,360deg),transparent 0);mask-composite:intersect;filter:blur(7px);opacity:calc(.6 * var(--br,.8))}
-  #beam .hd{filter:blur(1.6px)}
+  .aura{will-change:transform;position:absolute;inset:-6%;border-radius:50%;pointer-events:none;display:none;background:conic-gradient(from var(--turn,0deg),#1ee8ff,#5cffb0,#ffd65c,#ff5cc8,#b05cff,#1ee8ff);-webkit-mask:radial-gradient(closest-side,transparent 60%,#000 68%,#000 76%,transparent 86%),conic-gradient(#000 var(--sw,360deg),transparent 0);-webkit-mask-composite:source-in;mask:radial-gradient(closest-side,transparent 60%,#000 68%,#000 76%,transparent 86%),conic-gradient(#000 var(--sw,360deg),transparent 0);mask-composite:intersect;filter:blur(7px);opacity:calc(.6 * var(--br,.8))}
   .spin{transform-origin:60px 60px;animation:spin 12s linear infinite}
-  [data-skin=bit] .spin{animation-timing-function:steps(12)}
+  #bdash{animation-timing-function:steps(12)}
   @keyframes spin{to{transform:rotate(360deg)}}
   .face{position:absolute;inset:0;display:grid;place-items:center}
-  #time{font:800 clamp(34px,11vw,48px)/1 var(--num);font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 4px color-mix(in srgb,var(--ink) 60%,transparent),0 0 14px var(--a1),0 0 30px var(--a2)}
-  [data-skin=bit] #time{font-size:26px;text-shadow:4px 4px 0 #000}
+  /* 数字の大きさはリングの大きさに合わせる(270px のリングで 44px) */
+  #time{font:800 clamp(34px,16.3cqw,80px)/1 var(--num);font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 4px color-mix(in srgb,var(--ink) 60%,transparent),0 0 14px var(--a1),0 0 30px var(--a2)}
+  #time.long{font-size:clamp(26px,11.8cqw,58px)}
+  [data-skin=bit] #time{font-size:clamp(22px,10.4cqw,50px);text-shadow:5px 5px 0 #000}
+  [data-skin=bit] #time.long{font-size:clamp(16px,7.4cqw,36px)}
   [data-skin=storm] #time{text-shadow:0 0 14px color-mix(in srgb,var(--a1) 45%,transparent)}
   .done #time{color:var(--alert);text-shadow:0 0 14px var(--alert);animation:blink .8s steps(2) infinite}
   @keyframes blink{50%{opacity:.25}}
-  .ctl{display:grid;grid-template-columns:64px 1fr 64px;gap:10px}
-  .ctl .k{font:800 28px Orbitron,monospace;color:var(--a1);text-shadow:0 0 10px var(--a1)}
-  #go{font:800 16px Orbitron,monospace;letter-spacing:.14em;color:var(--goink);background:linear-gradient(110deg,var(--a1),var(--a2) 60%,var(--a3));box-shadow:none;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--a2) 60%,transparent))}
-  #go.on{background:var(--key);color:var(--a1);box-shadow:inset 0 0 0 1px var(--a1)}
-  #rs{min-height:48px;font:500 13px Orbitron,monospace;letter-spacing:.3em;color:var(--a3)}
-  [data-skin=bit] .ctl .k,[data-skin=bit] #go,[data-skin=bit] #rs{font-family:"Press Start 2P",monospace;letter-spacing:0;text-shadow:none;font-size:14px}
-  [data-skin=bit] #go{background:#fff;color:#000;filter:none}
-  .tpanel{justify-content:space-between}
-  /* ネオン管ボタン: 光る細い管の輪郭、内側にも光、ときどきジジッと瞬く */
-  .tube{clip-path:none;border-radius:14px;background:color-mix(in srgb,var(--a1) 6%,transparent);box-shadow:0 0 0 2px var(--a1),0 0 10px var(--a1),0 0 28px color-mix(in srgb,var(--a1) 60%,transparent),inset 0 0 14px color-mix(in srgb,var(--a1) 45%,transparent);animation:buzz 7s infinite}
-  .tube:active,.tube.prs{background:color-mix(in srgb,var(--a1) 32%,transparent);filter:brightness(1.5)}
-  #go.tube{background:linear-gradient(110deg,color-mix(in srgb,var(--a1) 16%,transparent),color-mix(in srgb,var(--a3) 20%,transparent));color:#fff;text-shadow:0 0 6px #fff,0 0 14px var(--a2),0 0 30px var(--a2);filter:none;box-shadow:0 0 0 2px var(--a2),0 0 12px var(--a2),0 0 34px color-mix(in srgb,var(--a3) 70%,transparent),inset 0 0 18px color-mix(in srgb,var(--a2) 60%,transparent);animation-delay:-2.3s}
-  #go.tube.on{background:color-mix(in srgb,var(--a1) 8%,transparent);color:var(--a1);text-shadow:0 0 10px var(--a1)}
-  #go.tube:active,#go.tube.prs{background:color-mix(in srgb,var(--a2) 40%,transparent);filter:brightness(1.4)}
-  #rs.tube{--a1:var(--a3);color:var(--a3);text-shadow:0 0 8px var(--a3);animation-delay:-4.1s}
-  #plus.tube{animation-delay:-5.2s}
-  .k.tube:disabled{animation:none;opacity:.3}
+  .ctl{display:grid;grid-template-columns:64px 1fr 64px;gap:12px}
+  /* 下のボタン(Liquid Glass)。まわりにデザインの色がうっすら光り、ときどきジジッと瞬く(ネオン管のなごり) */
+  .key{--gc:var(--a1);--glow:0 0 0 4px color-mix(in srgb,var(--gc) 12%,transparent);min-height:60px;animation:buzz 7s infinite}
+  .key>span{text-shadow:0 0 7px color-mix(in srgb,currentColor 60%,transparent)}
+  .ctl .key{font:800 26px Orbitron,monospace;color:var(--ink-pm,var(--a1))}
+  #go{--gc:var(--a2);--gt:var(--a2);font:800 16px Orbitron,monospace;letter-spacing:.14em;color:#fff;animation-delay:-2.3s;
+   --gfill:linear-gradient(90deg,color-mix(in srgb,var(--a1) 14%,transparent),color-mix(in srgb,var(--a3) 18%,transparent))}
+  [data-skin=storm] #go{color:var(--goink);--gfill:linear-gradient(90deg,color-mix(in srgb,var(--a1) 18%,transparent),color-mix(in srgb,var(--a3) 22%,transparent))}
+  #go.on{--gfill:linear-gradient(#0000,#0000);color:var(--ink-pm,var(--a1))}
+  #rs{--gc:var(--a3);--gt:var(--a3);min-height:50px;font:800 13px Orbitron,monospace;letter-spacing:.3em;color:var(--ink-rs,var(--a3));animation-delay:-4.1s}
+  #plus{animation-delay:-5.2s}
+  [data-skin=bit] .key{animation:none;--glow:0 0 #0000}
+  [data-skin=bit] .ctl .key,[data-skin=bit] #go,[data-skin=bit] #rs{font-family:"Press Start 2P",monospace;letter-spacing:0;font-size:14px;color:var(--a1)}
+  [data-skin=bit] #rs{color:var(--a3)}
+  [data-skin=bit] #go{background:#fff;color:#000}
+  [data-skin=bit] .key>span{text-shadow:none}
   /* ± で目盛りがダイヤルのようにカチッと回り、数字とリングが小さく弾む */
   #ticks{transform-origin:60px 60px;transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
   .nudge #time{animation:nudge .28s cubic-bezier(.3,1.8,.5,1)}
   .nudge #arc{animation:arcpop .3s ease-out}
   @keyframes nudge{0%{transform:scale(1.14)}100%{transform:none}}
-  @keyframes arcpop{0%{stroke-width:10}100%{stroke-width:7}}
-  [data-skin=storm] .tube{background:#fff}
-  /* STORM(白い背景)では、白い文字が見えなくなるので濃い色の文字にする */
-  [data-skin=storm] .ctl .k{color:#007a96;text-shadow:0 0 8px color-mix(in srgb,var(--a1) 45%,transparent)}
-  [data-skin=storm] #go.tube{background:linear-gradient(110deg,color-mix(in srgb,var(--a1) 22%,#fff),color-mix(in srgb,var(--a3) 26%,#fff));color:#2a2380;text-shadow:0 0 10px color-mix(in srgb,var(--a2) 45%,transparent)}
-  [data-skin=storm] #go.tube.on{background:#fff;color:#007a96}
-  [data-skin=storm] #rs.tube{color:#6a3fd6}
+  @keyframes arcpop{0%{stroke-width:8}100%{stroke-width:5.4}}
   /* 鳴っている間はリングがボタンになる。触れると止まる */
   #hint{position:absolute;left:0;right:0;top:64%;text-align:center;font:800 12px "M PLUS Rounded 1c",sans-serif;letter-spacing:.1em;color:var(--alert);text-shadow:0 0 8px var(--alert);opacity:0;pointer-events:none}
   .ringing #hint{opacity:1;animation:blink 1s steps(2) infinite}
   .ringing .dial{cursor:pointer}
-  [data-skin=bit] .tube,[data-skin=bit] #go.tube,[data-skin=bit] #rs.tube{border-radius:0;animation:none;background:#000;box-shadow:inset 0 0 0 3px #fff;text-shadow:none}
-  [data-skin=bit] #go.tube{background:#fff;color:#000}
   @keyframes buzz{0%,91%,100%{opacity:1}92%{opacity:.5}93%{opacity:1}95%{opacity:.7}96%{opacity:1}}
   /* 時間切れのエフェクト: 警告色の光の輪がくり返し広がり、画面が赤みに点滅して揺れる */
   .alarm .r1,.alarm .r2{border-color:var(--alert);box-shadow:0 0 22px var(--alert),inset 0 0 22px var(--alert)}
@@ -130,7 +201,7 @@ button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
   .alarm .fl{background:radial-gradient(circle,color-mix(in srgb,var(--alert) 60%,transparent),transparent 62%);animation:flash .5s ease-out 6}
   .alarm .sp b{background:var(--alert);box-shadow:0 0 10px var(--alert);animation:spark .9s cubic-bezier(.1,.8,.3,1) 3}
   .panel.siren{animation:shake .32s 3}
-  .panel.siren::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--alert) 35%,transparent),transparent 70%);animation:flash .6s ease-out 5}
+  .panel.siren::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--alert) 35%,transparent),transparent 70%);animation:flash .6s ease-out 5}
   /* スタート時の起動エフェクト: 光の輪が2重に広がり、火花が飛び、数字が弾み、画面が一瞬揺れる */
   .fx{position:absolute;inset:0;pointer-events:none}
   .fx i{position:absolute;inset:8%;border-radius:50%;opacity:0}
@@ -148,32 +219,42 @@ button:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
   .shake{animation:shake .32s}
   @keyframes wave{0%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(1.75)}}
   @keyframes flash{0%{opacity:1}100%{opacity:0}}
-  @keyframes spark{0%{opacity:1;transform:rotate(var(--r)) translateY(-50px) scaleY(.4)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--r)) translateY(-175px) scaleY(1.4)}}
+  @keyframes spark{0%{opacity:1;transform:rotate(var(--r)) translateY(-18cqw) scaleY(.4)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--r)) translateY(-62cqw) scaleY(1.4)}}
   @keyframes pop{0%{transform:scale(1.4);filter:brightness(2.2) blur(1px)}30%{transform:scale(.9) skewX(-8deg)}60%{transform:scale(1.05) skewX(4deg)}100%{transform:none;filter:none}}
   @keyframes shake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-1px)}60%{transform:translate(-2px,0)}80%{transform:translate(2px,1px)}}
   </style>
   <section class="screen off" id="timer">
     <div class="panel tpanel" id="tp">
-      <div class="hud"><button class="tap" id="back" aria-label="時間リストへ戻る">‹ NEON</button><button class="dots" id="dots" aria-label="デザインを切り替え"></button><b id="led">● STBY</b></div>
+      <div class="hud"><button class="chip glass" id="back" aria-label="時間リストへ戻る">‹ NEON</button><button class="chip glass dots" id="dots" aria-label="デザインを切り替え"></button><b id="led">● STBY</b></div>
+      <div class="dwrap">
       <div class="dial">
+        <div class="disc glass" aria-hidden="true"></div>
         <div class="aura" id="aura" aria-hidden="true"></div>
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <defs><linearGradient id="rbw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1ee8ff"/><stop offset=".25" stop-color="#5cffb0"/><stop offset=".5" stop-color="#ffd65c"/><stop offset=".75" stop-color="#ff5cc8"/><stop offset="1" stop-color="#b05cff"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="s1"/><stop offset=".55" id="s2"/><stop offset="1" id="s3"/></linearGradient></defs>
           <g id="ticks"></g>
-          <circle id="trk" cx="60" cy="60" r="48" fill="none" stroke-width="7"/>
-          <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round"/>
+          <circle id="trk" cx="60" cy="60" r="49.3" fill="none" stroke-width="5.4"/>
+          <!-- 弧: 太く薄い弧を重ねて、ネオンの光のにじみにする(Android 版と同じ 3 重)。acore はオーロラだけのときの白い芯 -->
+          <g id="arcs" fill="none" stroke-linecap="round">
+            <circle id="arc3" cx="60" cy="60" r="49.3" stroke="url(#gr)" stroke-width="16.2" opacity=".10"/>
+            <circle id="arc2" cx="60" cy="60" r="49.3" stroke="url(#gr)" stroke-width="10.8" opacity=".22"/>
+            <circle id="arc" cx="60" cy="60" r="49.3" stroke="url(#gr)" stroke-width="5.4"/>
+            <circle id="acore" cx="60" cy="60" r="49.3" stroke="#fff" stroke-width=".62" opacity=".55"/>
+          </g>
           <g id="blocks"></g>
           <g id="beam"></g>
-          <g id="bbeam"><rect width="7" height="7" fill="#fff"/><rect width="7" height="7" fill="#fff" opacity=".45"/></g>
-          <g class="spin"><circle cx="60" cy="60" r="38" fill="none" id="dash" stroke-width=".8" stroke-dasharray="7 3"/></g>
+          <g id="bbeam"><rect width="6.2" height="6.2" fill="#fff" opacity=".9"/><rect width="6.2" height="6.2" fill="#fff" opacity=".45"/></g>
+          <g class="spin" id="sdash"><circle cx="60" cy="60" r="39.6" fill="none" id="dash" stroke-width=".67" stroke-dasharray="6.2 2.7" opacity=".6"/></g>
+          <g class="spin" id="bdash"><circle cx="60" cy="60" r="43.8" fill="none" id="dash8" stroke-width="1.33" stroke-dasharray="2.7 3.6" opacity=".7"/></g>
         </svg>
         <div class="fx" aria-hidden="true"><i class="fl"></i><i class="r1"></i><i class="r2"></i><div class="sp" id="sp"></div></div>
         <div class="face"><div id="time" role="timer">3:00</div></div>
         <div id="hint">タッチで停止</div>
       </div>
-      <div style="display:grid;gap:10px">
-        <div class="ctl"><button class="k tube" id="minus" aria-label="1分減らす">−</button><button class="k tube" id="go">▶ START</button><button class="k tube" id="plus" aria-label="1分増やす">+</button></div>
-        <button class="k tube" id="rs">RESET</button>
+      </div>
+      <div style="display:grid;gap:12px">
+        <div class="ctl"><button class="k key glass" id="minus" aria-label="1分減らす"><span>−</span></button><button class="k key glass" id="go"><span>▶ START</span></button><button class="k key glass" id="plus" aria-label="1分増やす"><span>+</span></button></div>
+        <button class="k key glass" id="rs"><span>RESET</span></button>
       </div>
     </div>
   </section>
@@ -200,67 +281,115 @@ const save = () => { try { localStorage.setItem("neonTimerApp", JSON.stringify(S
 let ac = null, alerted = false;
 
 const label = m => m < 60 ? m + "分" : m % 60 ? Math.floor(m / 60) + "時間" + (m % 60) + "分" : m / 60 + "時間";
+// 一覧の数字: 60 分未満は「7」+ MIN、それ以上は「1:30」+ HR(Android 版と同じ)
+const rowValue = m => m < 60 ? [m, "MIN"] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`, "HR"];
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-$("tabs").innerHTML = STEPS.map(([st], i) => `<button class="k tab" role="tab" data-i="${i}">${st}分ごと</button>`).join("");
-$("pages").innerHTML = STEPS.map(([st, a, b]) => `<div class="page">${Array.from({ length: (b - a) / st + 1 }, (_, j) => a + j * st).map(m => `<button class="k row" data-m="${m}">${label(m)}<span>▶</span></button>`).join("")}</div>`).join("");
-$("ticks").innerHTML = Array.from({ length: 60 }, (_, i) => { const a = i * 6 * Math.PI / 180, r1 = 59, r0 = i % 5 ? 56.5 : 54; return `<line x1="${60 + r0 * Math.cos(a)}" y1="${60 + r0 * Math.sin(a)}" x2="${60 + r1 * Math.cos(a)}" y2="${60 + r1 * Math.sin(a)}" stroke="var(--soft)" stroke-opacity=".55" stroke-width=".6"/>`; }).join("");
-$("blocks").innerHTML = Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * Math.PI; return `<rect x="${60 + 48 * Math.cos(a) - 3.5}" y="${60 + 48 * Math.sin(a) - 3.5}" width="7" height="7"/>`; }).join("");
+// ── ガラスの上の文字の読みやすさ(Android 版 Glass.kt の glassSurface / onGlass / contrast と同じ計算) ──
+const GT = { dark: { top: .09, bot: .02, tint: .10 }, light: { top: .78, bot: .45, tint: .08 } };
+const rgb = s => { s = s.trim().replace("#", ""); if (s.length === 3) s = [...s].map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16) / 255); };
+const over = (fg, a, bg) => fg.map((v, i) => v * a + bg[i] * (1 - a));
+const lum = c => { const [r, g, b] = c.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
+const hex = c => "#" + c.map(x => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, "0")).join("");
+/** ガラスの文字が乗るあたりが、パネルの上でどんな色に見えるか(パネル → 奥の光 → ガラス → デザインの色) */
+function glassSurface(v, light, tint = v.a1) {
+  const t = light ? GT.light : GT.dark, panel = over(rgb(v.a1), .10, rgb(v.pt));
+  return over(rgb(tint), t.tint, over([1, 1, 1], (t.top + t.bot) / 2, panel));
+}
+/** ガラスの上に置く文字の色。読みにくいときは、暗いデザインでは白へ、STORM では文字色へ少しずつ寄せて、コントラスト 4.5 以上にする */
+function onGlass(color, v, light, tint = v.a1, min = 4.5) {
+  const bg = glassSurface(v, light, tint), target = light ? rgb(v.ink) : [1, 1, 1], c0 = rgb(color);
+  let t = 0, c = c0;
+  while (contrast(c, bg) < min && t < 1) { t = Math.min(1, t + .05); c = c0.map((x, i) => x + (target[i] - x) * t); }
+  return hex(c);
+}
+window.NeonGlass = { glassSurface, onGlass, contrast, rgb }; // 確かめる用
+
+// ── リングの形(viewBox 120 の中。Android 版で 270dp のリングのときと同じ比率) ──
+const R = 49.3, SW = 5.4, C = 2 * Math.PI * R;
+const NB = 28, RB = 53.8, QB = 6.2; // 8BIT のブロック: 数・半径・大きさ
+const HUES = ["#1ee8ff", "#5cffb0", "#ffd65c", "#ff5cc8", "#b05cff", "#1ee8ff"]; // オーロラの虹(最後は最初と同じ色)
+const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
+/** 8BIT: i 番目のブロックの虹の色。shift(0〜1)だけ色がずれていく(Android 版 Aurora.blockHue と同じ) */
+const blockHue = (i, n, shift) => { const x = (((i / n + shift) % 1) + 1) % 1 * (HUES.length - 1), k = Math.min(HUES.length - 2, Math.floor(x)); return mix(HUES[k], HUES[k + 1], x - k); };
+
+$("tabs").innerHTML = STEPS.map(([st], i) => `<button class="k tab glass" role="tab" data-i="${i}">${st}分ごと</button>`).join("");
+$("pages").innerHTML = STEPS.map(([st, a, b]) => `<div class="page">${Array.from({ length: (b - a) / st + 1 }, (_, j) => a + j * st).map((m, j) => { const [n, u] = rowValue(m); return `<button class="k row glass" data-m="${m}" aria-label="${label(m)}"><i class="no">#${String(j + 1).padStart(2, "0")}</i><span class="rv"><span class="rn"><b>${n}</b><small>${u}</small></span><span class="gauge"><i style="width:${m / b * 100}%"></i></span></span><i class="set">SET</i><span class="play glass">▶</span></button>`; }).join("")}</div>`).join("");
+$("ticks").innerHTML = Array.from({ length: 60 }, (_, i) => { const a = i * 6 * Math.PI / 180, r1 = 59.1, r0 = i % 5 ? 57.3 : 55.1; return `<line x1="${60 + r0 * Math.cos(a)}" y1="${60 + r0 * Math.sin(a)}" x2="${60 + r1 * Math.cos(a)}" y2="${60 + r1 * Math.sin(a)}" stroke="var(--soft)" stroke-opacity=".55" stroke-width=".67"/>`; }).join("");
+$("blocks").innerHTML = Array.from({ length: NB }, (_, i) => { const a = i / NB * 2 * Math.PI; return `<rect x="${60 + RB * Math.cos(a) - QB / 2}" y="${60 + RB * Math.sin(a) - QB / 2}" width="${QB}" height="${QB}"/>`; }).join("");
 $("sp").innerHTML = Array.from({ length: 16 }, (_, i) => `<b style="--r:${i * 22.5}deg"></b>`).join("");
-const C = 2 * Math.PI * 48;
-$("arc").style.strokeDasharray = C;
-// 流れる光: 尾を 16 本の短い線に分け、頭から後ろへだんだん薄くする。1 周 2.4 秒。動きを減らす設定では先端に止める
-const BEAM = { lap: 2400, tail: 80 / 360 * C, n: 16 };
-$("beam").innerHTML = Array.from({ length: BEAM.n }, () => `<circle cx="60" cy="60" r="48" class="gl" stroke-width="16"/><circle cx="60" cy="60" r="48" stroke="#fff" stroke-width="3.8"/>`).join("") + `<circle cx="60" cy="60" r="48" class="hd" stroke="#fff" stroke-width="9" stroke-linecap="round"/>`;
+const ARCS = ["arc3", "arc2", "arc", "acore"].map($);
+ARCS.forEach(a => a.style.strokeDasharray = C);
+// 流れる光: 尾を短い弧に分け、頭から後ろへだんだん薄くする。1 周 2.4 秒、尾は 80 度。動きを減らす設定では先端に止める(Android 版 Beam.kt と同じ数値)
+// 尾の本数は Android 版の 24 本に対して 16 本(ブラウザで毎フレーム書き換える量を減らすため。見た目はほぼ同じ)
+const BEAM = { lap: 2400, tail: 80 / 360 * C, n: 16, min: 6 / 360 * C };
+$("beam").innerHTML = Array.from({ length: BEAM.n }, () => `<circle cx="60" cy="60" r="${R}" class="gl" stroke-width="${SW * 2.4}"/><circle cx="60" cy="60" r="${R}" stroke="#fff" stroke-width="${SW * .55}"/>`).join("")
+  + `<circle cx="60" cy="60" r="${R}" class="hg gl" stroke-width="${SW * 3}" opacity=".55"/><circle cx="60" cy="60" r="${R}" class="hd" stroke="#fff" stroke-width="${SW * 1.5}"/>`;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let A1 = "#1ee8ff", aurora8 = false, shift8 = -1;
 function beam(t) {
+  requestAnimationFrame(beam);
+  if (S.screen !== "timer") return; // 一覧を見ている間はリングを動かさない(電池のため)
   const now = Date.now(), on = S.end > now, frac = on ? Math.max(0, Math.min(1, (S.end - now) / (S.total * MIN))) : 0;
-  const bit = S.skin % 5 === 4, len = C * frac, fx = fxName(), show = on && len > C * 6 / 360 && fx !== "AURORA";
+  const bit = S.skin % 5 === 4, len = C * frac, fx = fxName(), show = on && len >= BEAM.min && fx !== "AURORA";
   // オーロラ: 待機・一時停止中も見せる(時間切れでは消す)。色は 15.7 秒で 1 周、光は 2.4 秒でふくらんでしぼむ
   const full = S.total * MIN, done = S.end > 0 && !on, left = on ? S.end - now : S.paused > 0 ? S.paused : full;
-  const af = done ? 0 : Math.max(0, Math.min(1, left / full)), au = $("aura");
+  const af = done ? 0 : Math.max(0, Math.min(1, left / full)), au = $("aura"), turn = still ? 0 : (t % 15700) / 15700 * 360;
   au.style.display = fx !== "BEAM" && !bit && !done && af > 0 ? "block" : "none";
   au.style.setProperty("--sw", af * 360 + "deg");
-  au.style.setProperty("--turn", (still ? 0 : (t % 15700) / 15700 * 360) + "deg");
+  au.style.setProperty("--turn", turn + "deg");
   au.style.setProperty("--br", still ? 0.8 : 0.65 + 0.35 * Math.sin(t / 2400 * Math.PI));
+  // オーロラだけのときの虹色の弧も、色がゆっくり回る
+  if (fx === "AURORA" && !bit) $("rbw").setAttribute("gradientTransform", `rotate(${turn} .5 .5)`);
+  // 8BIT のオーロラ: ブロックの虹色が、1 ブロック分ずつ移っていく
+  if (bit && fx !== "BEAM" && !done && !still) { const s = Math.floor(t / (15700 / NB)); if (s !== shift8) { shift8 = s; draw(); } }
   $("beam").style.display = show && !bit ? "" : "none";
   $("bbeam").style.display = on && bit && fx !== "AURORA" ? "" : "none";
   const ph = still ? 0.9999 : (t % BEAM.lap) / BEAM.lap;
   if (show && !bit) {
-    const head = len * ph, tl = Math.min(BEAM.tail, len), step = tl / BEAM.n, glow = getComputedStyle($("phone")).getPropertyValue("--a1").trim(), cs = $("beam").children;
+    const head = len * ph, tl = Math.min(BEAM.tail, len), step = tl / BEAM.n, cs = $("beam").children;
     for (let i = 0; i < BEAM.n; i++) {
       const hi = head - step * i, lo = Math.max(0, head - step * (i + 1)), p = 1 - i / BEAM.n, w = Math.max(0, hi - lo);
       for (const [el, op] of [[cs[2 * i], 0.3 * p], [cs[2 * i + 1], 0.85 * p * p]]) {
         el.style.strokeDasharray = `${w} ${C}`; el.style.strokeDashoffset = -lo; el.style.opacity = hi > 0 ? op : 0;
-        if (el.classList.contains("gl")) el.setAttribute("stroke", glow);
       }
     }
-    const hd = cs[2 * BEAM.n]; hd.style.strokeDasharray = `0.01 ${C}`; hd.style.strokeDashoffset = -head;
+    for (const hd of [cs[2 * BEAM.n], cs[2 * BEAM.n + 1]]) { hd.style.strokeDasharray = `0.01 ${C}`; hd.style.strokeDashoffset = -head; }
   }
   if (on && bit) {
-    const lit = Math.ceil(frac * 28 - 1e-6), h = Math.min(lit - 1, Math.floor(ph * lit));
+    const lit = Math.ceil(frac * NB - 1e-6), h = Math.min(lit - 1, Math.floor(ph * lit));
     [...$("bbeam").children].forEach((r, k) => {
       const i = h - k; r.style.display = i >= 0 ? "" : "none";
-      const a = i / 28 * 2 * Math.PI; r.setAttribute("x", 60 + 48 * Math.cos(a) - 3.5); r.setAttribute("y", 60 + 48 * Math.sin(a) - 3.5);
+      const a = i / NB * 2 * Math.PI; r.setAttribute("x", 60 + RB * Math.cos(a) - QB / 2); r.setAttribute("y", 60 + RB * Math.sin(a) - QB / 2);
     });
   }
-  requestAnimationFrame(beam);
 }
 requestAnimationFrame(beam);
 
 function skin() {
-  const [k, n] = SKINS[S.skin % 5], cs = () => getComputedStyle($("phone"));
-  $("phone").dataset.skin = k;
+  const [k, n] = SKINS[S.skin % 5], ph = $("phone");
+  ph.dataset.skin = k;
   $("skinL").textContent = "◆ " + n; $("back").textContent = "‹ " + n;
   $("dots").innerHTML = SKINS.map((_, i) => `<i class="${i === S.skin ? "on" : ""}"></i>`).join("");
-  const v = cs();
-  ["s1", "s2", "s3"].forEach((id, i) => $(id).setAttribute("stop-color", v.getPropertyValue("--a" + (i + 1)).trim()));
-  $("trk").setAttribute("stroke", v.getPropertyValue("--trk").trim());
-  $("dash").setAttribute("stroke", v.getPropertyValue("--a2").trim());
-  const bit = k === "bit";
-  $("arc").style.display = $("trk").style.display = bit ? "none" : "";
-  $("blocks").style.display = bit ? "" : "none";
-  save();
+  const cs = getComputedStyle(ph), v = {};
+  ["a1", "a2", "a3", "pt", "ink", "soft", "trk"].forEach(x => v[x] = cs.getPropertyValue("--" + x).trim());
+  ["s1", "s2", "s3"].forEach((id, i) => $(id).setAttribute("stop-color", v["a" + (i + 1)]));
+  A1 = v.a1;
+  $("beam").querySelectorAll(".gl").forEach(el => el.setAttribute("stroke", A1));
+  $("trk").setAttribute("stroke", v.trk);
+  $("dash").setAttribute("stroke", v.a2); $("dash8").setAttribute("stroke", v.a3);
+  // ガラスの上の文字の色を、デザインごとにコントラスト 4.5 以上に整える(STORM は濃い色の文字)
+  const light = k === "storm", bit = k === "bit";
+  const inks = bit ? { chip: v.a1, tab: v.a1, pm: v.a1, rs: v.a3, unit: v.soft, unitcur: v.a1 } : {
+    chip: onGlass(v.a1, v, light), tab: onGlass(v.a1, v, light),
+    pm: onGlass(light ? "#007a96" : v.a1, v, light, v.a1), rs: onGlass(light ? "#6a3fd6" : v.a3, v, light, v.a3),
+    unit: onGlass(v.soft, v, light), unitcur: onGlass(v.a1, v, light),
+  };
+  for (const [x, c] of Object.entries(inks)) ph.style.setProperty("--ink-" + x, c);
+  ["arc3", "arc2", "arc", "acore", "trk", "sdash"].forEach(id => $(id).style.display = bit ? "none" : "");
+  $("bdash").style.display = $("blocks").style.display = bit ? "" : "none";
+  save(); draw();
 }
 const nextSkin = () => { S.skin = (S.skin + 1) % 5; skin(); };
 const fxName = () => FX[(S.fx | 0) % 3];
@@ -270,6 +399,8 @@ function show(name) {
   S.screen = name; save();
   $("list").classList.toggle("off", name !== "list");
   $("timer").classList.toggle("off", name !== "timer");
+  $(name).classList.remove("gone");
+  clearTimeout(show.t); show.t = setTimeout(() => $(name === "list" ? "timer" : "list").classList.add("gone"), 400);
   if (name === "list") markList();
 }
 function markList() {
@@ -290,13 +421,13 @@ function beep() {
 }
 // 起動エフェクト: 光の輪・火花・数字の弾み・揺れ、リングが一気にチャージされる演出、上がっていく起動音と短い振動
 function boot() {
-  const dial = document.querySelector(".dial"), tp = $("tp"), arc = $("arc");
+  const dial = document.querySelector(".dial"), tp = $("tp");
   dial.classList.remove("boot"); tp.classList.remove("shake"); void dial.offsetWidth;
   dial.classList.add("boot"); tp.classList.add("shake");
   setTimeout(() => { dial.classList.remove("boot"); tp.classList.remove("shake"); }, 1100);
-  arc.style.transition = "none"; arc.style.strokeDashoffset = C;
-  requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.transition = "stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)"; draw(); }));
-  setTimeout(() => { arc.style.transition = ""; }, 900);
+  ARCS.forEach(a => { a.style.transition = "none"; a.style.strokeDashoffset = C; });
+  requestAnimationFrame(() => requestAnimationFrame(() => { ARCS.forEach(a => a.style.transition = "stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)"); draw(); }));
+  setTimeout(() => { ARCS.forEach(a => a.style.transition = ""); }, 900);
   try {
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = "sawtooth"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(1400, t + .28);
@@ -363,22 +494,31 @@ function add(by) {
 function draw() {
   const now = Date.now(), full = S.total * MIN, on = S.end > now, done = S.end > 0 && !on, paused = !on && !done && S.paused > 0;
   const left = on ? S.end - now : done ? 0 : paused ? S.paused : full, frac = done ? 1 : Math.max(0, Math.min(1, left / full));
-  $("time").textContent = clock(left);
+  const v = getComputedStyle($("phone")), alert = v.getPropertyValue("--alert").trim(), auroraOnly = fxName() === "AURORA" && !done;
+  const txt = clock(left);
+  $("time").textContent = txt; $("time").classList.toggle("long", txt.length > 5);
   $("tp").classList.toggle("done", done);
-  $("arc").style.strokeDashoffset = C * (1 - frac);
-  $("arc").setAttribute("stroke", done ? getComputedStyle($("phone")).getPropertyValue("--alert").trim() : fxName() === "AURORA" ? "url(#rbw)" : "url(#gr)");
-  const lit = Math.ceil(frac * 28 - 1e-6), v = getComputedStyle($("phone"));
-  [...$("blocks").children].forEach((r, i) => r.setAttribute("fill", i < lit ? (done ? v.getPropertyValue("--alert") : i < 14 ? v.getPropertyValue("--a1") : v.getPropertyValue("--a2")).trim() : v.getPropertyValue("--trk").trim()));
-  $("go").textContent = on ? "❚❚ PAUSE" : done ? "↻ AGAIN" : paused ? "▶ RESUME" : "▶ START";
+  ARCS.forEach(a => a.style.strokeDashoffset = C * (1 - frac));
+  // 弧の色: ふだんはデザインのグラデーション、オーロラだけのときは虹色(白い芯つき)、時間切れは警告色
+  const stroke = done ? alert : auroraOnly ? "url(#rbw)" : "url(#gr)";
+  ["arc3", "arc2", "arc"].forEach(id => $(id).setAttribute("stroke", stroke));
+  $("arc3").style.visibility = auroraOnly ? "hidden" : "";
+  $("acore").style.visibility = auroraOnly ? "" : "hidden";
+  // 8BIT: 28 個のブロック。光っている色は a1 → a2 のグラデーション、オーロラのときは虹色が移っていく
+  const lit = Math.ceil(frac * NB - 1e-6), a1 = v.getPropertyValue("--a1").trim(), a2 = v.getPropertyValue("--a2").trim(), trk = v.getPropertyValue("--trk").trim();
+  aurora8 = fxName() !== "BEAM" && !done;
+  const shift = still ? 0 : Math.floor((performance.now() % 15700) / 15700 * NB) / NB;
+  [...$("blocks").children].forEach((r, i) => r.setAttribute("fill", i < lit ? (done ? alert : aurora8 ? blockHue(i, NB, shift) : mix(a1, a2, i / (NB - 1))) : trk));
+  $("go").firstChild.textContent = on ? "❚❚ PAUSE" : done ? "↻ AGAIN" : paused ? "▶ RESUME" : "▶ START";
   $("go").classList.toggle("on", on);
   $("led").textContent = "● " + (on ? "RUN" : done ? "ALERT" : paused ? "HOLD" : "STBY");
   $("minus").disabled = on || S.total <= 1; $("plus").disabled = on || S.total >= 600;
-  document.title = (on ? "▶ " : "") + clock(left) + " – Neon Timer";
+  document.title = (on ? "▶ " : "") + txt + " – Neon Timer";
   if (done && !alerted) { alerted = true; ring(); }
 }
 
 // 押した感: 指が触れた瞬間に沈ませて、軽く震わせる
-document.addEventListener("pointerdown", e => { const k = e.target.closest(".k"); if (!k || k.disabled) return; k.classList.add("prs"); try { navigator.vibrate && navigator.vibrate(10); } catch (x) {} });
+document.addEventListener("pointerdown", e => { const k = e.target.closest(".k,.chip"); if (!k || k.disabled) return; k.classList.add("prs"); try { navigator.vibrate && navigator.vibrate(10); } catch (x) {} });
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => document.addEventListener(t, () => setTimeout(() => document.querySelectorAll(".prs").forEach(k => k.classList.remove("prs")), 90), true));
 
 $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (t) setTab(+t.dataset.i, true); });
@@ -394,8 +534,9 @@ document.querySelector(".dial").addEventListener("click", () => { if (ringer) st
 addEventListener("keydown", e => { if (e.key === "Escape" && S.screen === "timer") show("list"); });
 
 const tick = () => { const d = new Date(); $("clk").textContent = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); draw(); };
-skin(); setTab(0, false); markList();
+// 開いた時点ですでに終わっていたタイマーは、もう一度鳴らさない
 alerted = S.end > 0 && S.end <= Date.now();
+skin(); setTab(0, false); markList();
 show(S.end > 0 || S.paused > 0 ? "timer" : S.screen === "timer" ? "timer" : "list");
 tick(); setInterval(tick, 200);
 }

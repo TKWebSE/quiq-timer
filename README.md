@@ -10,7 +10,7 @@
 | フォルダ | 中身 |
 | --- | --- |
 | [`android/`](android/) | Android アプリ(Kotlin + Jetpack Compose)。Android Studio で開いてビルドする |
-| [`prototype/index.html`](prototype/index.html) | アプリの動きを確かめる試作(ブラウザで開く)。起動エフェクトなど最新の動きはここが基準 |
+| [`prototype/index.html`](prototype/index.html) | アプリの動きを確かめる試作(ブラウザで開く)。見た目は Android 版にそろえてある(Liquid Glass の部品、大きなリング、流れる光・オーロラ、デザインの色) |
 | [`prototype/timer-page.html`](prototype/timer-page.html) | 最初に作った 1 画面のタイマー(デザイン 5 種の元) |
 | [`widgets/`](widgets/) | Claude アプリのホーム画面ウィジェット。Neon Timer 3 種(Neon Timer / 30 分 / プリセット付き、音は鳴らない)と、天気・次の予定・円の為替・筋トレカウンターの写し |
 | [`docs/requirements.md`](docs/requirements.md) | 要件定義 |
@@ -27,6 +27,6 @@
 
 ## 状態
 
-- 試作: 要件の機能と演出がひととおり動く
-- Android アプリ: 試作の演出(起動・時間切れのエフェクト、リングに触れて止める、±のダイヤルと効果音、ネオン管ボタン)まで入れた([要件定義の「Android 版に残っていること」](docs/requirements.md#android-版に残っていること))
+- 試作: 要件の機能と演出がひととおり動く。Android 版と同じ Liquid Glass の見た目(ガラスの数値・文字の読みやすさの計算も同じ)。ガラスはぼかしを使わず塗りの重ね方で作り、見ていない画面は描かないので、前の試作より動きの負荷は軽い
+- Android アプリ: 試作の演出(起動・時間切れのエフェクト、リングに触れて止める、±のダイヤルと効果音)と、Liquid Glass の部品・リングの光り方(流れる光・オーロラ)まで入れた([要件定義の「Android 版に残っていること」](docs/requirements.md#android-版に残っていること))
 - Android アプリは、この環境ではビルドと実機確認ができていない
