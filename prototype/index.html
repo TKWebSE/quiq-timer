@@ -100,6 +100,8 @@ button:focus-visible{outline:2px solid var(--a1);outline-offset:3px}
   [data-skin=bit] .tab[aria-selected=true]{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));color:var(--goink);box-shadow:none}
   .pages{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -8px}
   .pages::-webkit-scrollbar{display:none}
+  .pages.controlled-scroll{scroll-snap-type:none;scroll-behavior:auto}
+  .pages.dragging,.pages.dragging .row{cursor:grabbing;user-select:none}
   .page{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:2px 8px 10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
   /* 一覧の 1 行(ガラスの板): 左に番号、光る大きな数字と単位、長さのゲージ、右にガラスの丸い ▶。左端に発光ライン */
   .row{--lift:3px;--line:linear-gradient(90deg,color-mix(in srgb,var(--a1) 35%,transparent) 0 3px,#0000 0);flex:none;display:flex;align-items:center;gap:14px;min-height:68px;padding:0 14px 0 16px;border-radius:20px;text-align:left;
@@ -406,10 +408,125 @@ function show(name) {
 function markList() {
   document.querySelectorAll(".row").forEach(b => b.classList.toggle("cur", +b.dataset.m === S.total));
 }
-function setTab(i, scroll) {
+// Desktop mouse dragging is additive; touchpad and touch continue to use the
+// browser's native scrolling and scroll snap. Timer state is never consulted
+// or changed by this motion controller.
+const pageMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const pages = $("pages");
+let pageFrame = 0, pageTarget = null, mouseDrag = null, suppressClick = false;
+let suppressUntil = 0;
+const clampPage = i => Math.max(0, Math.min(STEPS.length - 1, i));
+const nearestPage = (x, width) => clampPage(width > 0 ? Math.round(x / width) : 0);
+const decay = (elapsed, tau = 72) => Math.exp(-Math.max(0, elapsed) / tau);
+function indicateTab(i) {
   document.querySelectorAll(".tab").forEach((t, j) => t.setAttribute("aria-selected", j === i));
-  if (scroll) $("pages").scrollTo({ left: i * $("pages").clientWidth, behavior: "smooth" });
 }
+function stopPageMotion() {
+  if (pageFrame) cancelAnimationFrame(pageFrame);
+  pageFrame = 0; pageTarget = null;
+  pages.classList.remove("controlled-scroll");
+}
+function settlePage(i) {
+  i = clampPage(i);
+  stopPageMotion();
+  indicateTab(i);
+  const width = pages.clientWidth;
+  if (!width) return;
+  const target = i * width, begin = pages.scrollLeft;
+  if (pageMotion.matches || Math.abs(begin - target) <= 1) {
+    pages.scrollLeft = target;
+    return;
+  }
+  pages.classList.add("controlled-scroll");
+  pageTarget = i;
+  let started;
+  function step(t) {
+    if (started === undefined) started = t;
+    const elapsed = t - started, remaining = (begin - target) * decay(elapsed);
+    if (Math.abs(remaining) <= .75 || elapsed >= 450 || pageMotion.matches) {
+      pages.scrollLeft = target;
+      stopPageMotion();
+      indicateTab(i);
+      return;
+    }
+    pages.scrollLeft = target + remaining;
+    pageFrame = requestAnimationFrame(step);
+  }
+  pageFrame = requestAnimationFrame(step);
+}
+function setTab(i, scroll) {
+  if (scroll) settlePage(i);
+  else indicateTab(clampPage(i));
+}
+function finishMouseDrag(e, cancelled = false) {
+  const d = mouseDrag;
+  if (!d || (e && e.pointerId !== d.id)) return;
+  mouseDrag = null;
+  pages.classList.remove("dragging");
+  if (!d.started) return;
+  // A horizontal drag beginning over a duration card must never select it.
+  suppressClick = true;
+  suppressUntil = performance.now() + 250;
+  if (pages.hasPointerCapture(d.id)) pages.releasePointerCapture(d.id);
+  const age = e ? e.timeStamp - d.lastAt : 1000;
+  const velocity = cancelled || age > 100 || pageMotion.matches ? 0 : d.v;
+  const projected = pages.scrollLeft + Math.max(-pages.clientWidth, Math.min(pages.clientWidth, velocity * 130));
+  settlePage(nearestPage(projected, pages.clientWidth));
+}
+pages.addEventListener("pointerdown", e => {
+  suppressClick = false;
+  stopPageMotion();
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  mouseDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: pages.scrollLeft,
+    lastAt: e.timeStamp, lastLeft: pages.scrollLeft, v: 0, started: false };
+});
+document.addEventListener("pointermove", e => {
+  const d = mouseDrag;
+  if (!d || e.pointerId !== d.id) return;
+  if ((e.buttons & 1) === 0) { finishMouseDrag(e, true); return; }
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.started) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { mouseDrag = null; return; }
+    if (Math.abs(dx) < 8 || Math.abs(dx) < 1.25 * Math.abs(dy)) return;
+    d.started = true;
+    pages.classList.add("controlled-scroll", "dragging");
+    pages.setPointerCapture(d.id);
+    d.lastAt = e.timeStamp; d.lastLeft = pages.scrollLeft;
+  }
+  if (e.cancelable) e.preventDefault();
+  pages.scrollLeft = d.left - dx;
+  const dt = e.timeStamp - d.lastAt;
+  if (dt > 0) d.v = (pages.scrollLeft - d.lastLeft) / dt;
+  d.lastAt = e.timeStamp; d.lastLeft = pages.scrollLeft;
+}, {passive:false});
+document.addEventListener("pointerup", e => finishMouseDrag(e));
+document.addEventListener("pointercancel", e => finishMouseDrag(e, true));
+pages.addEventListener("lostpointercapture", e => finishMouseDrag(e, true));
+pages.addEventListener("click", e => {
+  if (!suppressClick || performance.now() > suppressUntil || e.detail === 0) return;
+  suppressClick = false;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+pages.addEventListener("wheel", () => { if (!mouseDrag?.started) stopPageMotion(); }, {passive:true});
+pages.addEventListener("keydown", () => { if (!mouseDrag?.started) stopPageMotion(); });
+pageMotion.addEventListener("change", () => {
+  if (pageMotion.matches && pageTarget !== null) settlePage(pageTarget);
+});
+window.addEventListener("blur", () => finishMouseDrag(null, true));
+window.addEventListener("resize", () => {
+  if (mouseDrag) finishMouseDrag(null,true);
+  if (pageTarget !== null) settlePage(pageTarget);
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && pageTarget !== null) {
+    const target = pageTarget;
+    stopPageMotion();
+    pages.scrollLeft = target * pages.clientWidth;
+    indicateTab(target);
+  }
+});
+window.NeonPageMotion = { nearestPage, decay }; // deterministic UI test helpers
+
 
 function beep() {
   try {
@@ -522,7 +639,7 @@ document.addEventListener("pointerdown", e => { const k = e.target.closest(".k,.
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => document.addEventListener(t, () => setTimeout(() => document.querySelectorAll(".prs").forEach(k => k.classList.remove("prs")), 90), true));
 
 $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (t) setTab(+t.dataset.i, true); });
-$("pages").addEventListener("scroll", () => setTab(Math.round($("pages").scrollLeft / $("pages").clientWidth), false), { passive: true });
+pages.addEventListener("scroll", () => { if (pageTarget === null && pages.clientWidth) setTab(nearestPage(pages.scrollLeft, pages.clientWidth), false); }, { passive: true });
 $("pages").addEventListener("click", e => { const r = e.target.closest(".row"); if (!r) return; S.total = +r.dataset.m; S.end = 0; S.paused = 0; save(); draw(); show("timer"); });
 $("skinL").addEventListener("click", nextSkin); $("fxL").addEventListener("click", nextFx); $("fxL").textContent = "✦ " + fxName(); $("dots").addEventListener("click", nextSkin);
 $("back").addEventListener("click", () => show("list"));
