@@ -1,0 +1,13 @@
+{
+  "name": "quiq-timer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "開いてすぐ「あと何分」を測れる単発タイマー(計測ロジック)",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}
