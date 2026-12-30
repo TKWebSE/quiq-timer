@@ -41,40 +41,6 @@ jobs:
           assert r["size"] == len(data) and r["sha256"] == hashlib.sha256(data).hexdigest()
           print(json.dumps(r))
           PY
-      - name: Encrypt one trial for the private verification workspace
-        run: |
-          cat > "$RUNNER_TEMP/recipient.pem" <<'EOF'
-          -----BEGIN CERTIFICATE-----
-          MIIEETCCAnmgAwIBAgIUCJ5Gh0M/jZ48iqU5xpJs4aIUkEgwDQYJKoZIhvcNAQEL
-          BQAwGDEWMBQGA1UEAwwNVHJpYWxUcmFuc2ZlcjAeFw0yNjEyMzAxOTM0MDJaFw0y
-          NzAxMDExOTM0MDJaMBgxFjAUBgNVBAMMDVRyaWFsVHJhbnNmZXIwggGiMA0GCSqG
-          SIb3DQEBAQUAA4IBjwAwggGKAoIBgQC2YAwSIo1LxlmJk4nbFyHHb9TbmvtLE3IL
-          JclozjF7L6t1B+8fTdWtA+PE2pQgjEOamg4uJtLEa5J3MJpvookyJ830FEm3pK1Y
-          ggQMANVwsKa3FWB7PBVoscStHKjCpNDz25ygk8PzcVUL+mpuNuDl/SgB3T3Eg7S/
-          WdjxCk96whN4JLdDQEUbSLh3vv2auu+lhRT6j/ITqsOsrzKr3ZlC+EkwIQe4Jx4d
-          6ykRVApBbTsCWTxC5WMLKzOkC+iTvgBPu8OZK0lir4Sjet58WqWQVEhcqE9cGYxk
-          Tn5jpGOBskiAaAiqh2n6fyf4dFGasWwqm4sd9+b+7YEda7N03dtjVqUU1thBmDte
-          hctOGLLI1tl+c01mgjCY1f6v+sMSs9utH2W9Ed4Ak2SIFJ2/ltHBIy/9GPz0pehK
-          5QdbKckaEzbDvuwF4weVQNtY2IVCyi4jbTfIz63NxnHSZeYuzR8EiI0kugqzzx99
-          Vfsk1L+ZC70Cxfebj2RHyCCvEFOb108CAwEAAaNTMFEwHQYDVR0OBBYEFODxY1jx
-          21eu85ePuT/x28aB6TXNMB8GA1UdIwQYMBaAFODxY1jx21eu85ePuT/x28aB6TXN
-          MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBADSfjkdZaYuD7dah
-          owkr0kd8PQnBITMHjXwVuf9npT5/GxEMsPDcaQgjTUmXe+ufXzvZE9Is+LQUuhWM
-          B1GeKbBoinJNDjFidKlCFeayh5S/9HlXklsU0kQWz5VpUxl4j5/nGTpE5Lb1td1j
-          rrfNF/ruapmMP0PTnY9E2iY0YhctNbzUqki47A2pLvw8rr3Vf6CT1D06uUq+rlie
-          5xnNGKhyocMKz9OxLsmgaVSJdbDERwvmohoD5tkz+Lge2Ucacjy1mzyY/6j30M27
-          0YDeMBE15n0d1lJyZ/rMAnRKi66ga/nGsIfU9U4Boz/mRBJGZ71t+CeqN0uCwdll
-          QGbvY0Q+Jm6urZzXvsO4fYdwx2NbrWn69YInTx8HctiHjoDYy+yMp8gWFVPv5xk2
-          LGq16jqBvuPX9fsmJaGBEU30S/aVRNGDGGCUwB//p5lmm5yBVqNbGF34oN50sE7k
-          3ngoepJFJaYVDLVNp5FchtM93f7ASp8jbV9YWxSBWPyNap8Meg==
-          -----END CERTIFICATE-----
-          EOF
-          openssl cms -encrypt -binary -aes256 -in NeonTimer-1.0-trial.apk -outform DER -out trial.cms "$RUNNER_TEMP/recipient.pem"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: sealed-trial
-          path: trial.cms
-          retention-days: 1
       - name: Test on disposable Android 15 emulator
         timeout-minutes: 10
         run: |
