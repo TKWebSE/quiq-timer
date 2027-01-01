@@ -93,14 +93,28 @@ jobs:
             fi
           fi
 
+      # 固定のリリース鍵で署名したAPKは、公開の Releases にも Actions の成果物にも置かない。
+      # (公開リポジトリの成果物はGitHubにログインした誰でも取れるため)
+      # 指紋と版番号だけをログに残し、ファイルはランナー上で消す。本人限定の受け渡し先は別途決める。
+      - name: Keep the signed release APK private
+        if: steps.key.outputs.present == 'true'
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "::notice title=signed-apk-sha256::$(sha256sum neon-timer.apk | cut -d' ' -f1)"
+          echo "::notice title=signed-apk-version-code::$("$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer manifest version-code neon-timer.apk)"
+          "$BT/apksigner" verify --print-certs neon-timer.apk | grep -m1 'SHA-256 digest'
+          rm -f neon-timer.apk
+          echo "::notice title=signed-apk-not-published::固定鍵で署名したAPKは公開せず、ランナー上で削除しました"
+
       - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.present != 'true'
         with:
           name: neon-timer-apk
           path: android/neon-timer.apk
 
-      # main のときだけ、Releases の「最新ビルド」を作り直す
+      # main のときだけ、Releases の「最新ビルド」を作り直す(デバッグ版のときだけ。固定鍵の版は公開しない)
       - name: Publish latest build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.key.outputs.present != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
