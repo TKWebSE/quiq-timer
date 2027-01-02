@@ -62,8 +62,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,10 +76,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** 残り時間を m:ss(1 時間以上は h:mm:ss)で表す。 */
 private fun clock(ms: Long): String {
@@ -121,6 +121,8 @@ fun TimerScreen(
     onBootShown: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    val reduced = rememberReducedRingMotion()
+    val fx = RingFx.of(data.ringFx)
     val scope = rememberCoroutineScope()
     val full = data.totalMin * 60_000L
     val running = data.endAt > now
@@ -145,7 +147,11 @@ fun TimerScreen(
     val flash = remember { Animatable(0f) }
 
     // 時間切れ: 揺れと、警告色の点滅を 3 回
+    LaunchedEffect(reduced) {
+        if (reduced) { flash.snapTo(0f); shake.snapTo(0f) }
+    }
     LaunchedEffect(alarmKey) {
+        if (reduced) return@LaunchedEffect
         if (alarmKey == 0) return@LaunchedEffect
         launch { repeat(3) { shake.shake() } }
         repeat(5) {
@@ -161,7 +167,7 @@ fun TimerScreen(
         bootKey++
         Sfx.boot()
         Haptics.pattern(ctx, longArrayOf(0, 20, 40, 35))
-        launch { shake.shake() }
+        if (!reduced) launch { shake.shake() }
     }
 
     // スタート / 一時停止 / 再開 / もう一度
@@ -180,7 +186,7 @@ fun TimerScreen(
             bootKey++
             Sfx.boot()
             Haptics.pattern(ctx, longArrayOf(0, 20, 40, 35))
-            scope.launch { shake.shake() }
+            if (!reduced) scope.launch { shake.shake() }
         }
     }
     val onReset: () -> Unit = {
@@ -231,18 +237,24 @@ fun TimerScreen(
                 }
                 .padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Hud(skin, led, skinIndex, onSkin, onList)
+            BasicText(
+                "リング演出：${fx.displayName}",
+                Modifier.testTag("timerRingMode"),
+                style = TextStyle(color = if (skin.bit) skin.a1 else onGlass(skin.a1, skin), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            )
             // リングは、上の帯とボタンの間の空きいっぱいに大きくする(画面の大きさに合わせる)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val d = minOf(maxWidth, maxHeight)
-                Dial(skin, RingFx.of(data.ringFx), frac, done, running, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
+                Dial(skin, fx, frac, done, reduced, clock(left), digits, bootKey, alarmKey, knob, nudgeKey, ringing, stopRing, dialSize = d)
             }
             Controls(
                 skin = skin,
                 goLabel = goLabel,
                 running = running,
+                reduced = reduced,
                 canMinus = !running && data.totalMin > 1,
                 canPlus = !running && data.totalMin < 600,
                 onMinus = { onAdd(-1) },
@@ -317,45 +329,9 @@ private fun DrawScope.burst(p: Float, c1: Color, c2: Color, r: Float) {
 }
 
 /**
- * オーロラ(参考動画の Voice から)。虹色のやわらかい光を、外ほど太く薄く 3 重に重ねる。
- * turn は色の回転(度)、breath は光の強さ(0.3〜1)。
- */
-private fun DrawScope.drawAurora(c: Offset, r: Float, stroke: Float, sweep: Float, turn: Float, breath: Float) {
-    rotate(turn, c) {
-        val rb = Brush.sweepGradient(Aurora.HUES, c)
-        for ((w, al) in Aurora.HALO) {
-            drawArc(rb, -90f - turn, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = al * breath, style = Stroke(stroke * w, cap = StrokeCap.Round))
-        }
-    }
-}
-
-/**
- * 流れる光(参考動画の Border beam)。残りの弧の上を、白い頭と色のにじむ尾が走る。
- * phase が null(動きを減らす設定)のときは、光を弧の先端に止めて置く。
- */
-private fun DrawScope.drawBeam(c: Offset, r: Float, stroke: Float, sweep: Float, phase: Float?, glow: Color) {
-    val start = -90f
-    val head = if (phase == null) start + sweep else Beam.head(start, sweep, phase)
-    val topLeft = Offset(c.x - r, c.y - r)
-    val box = Size(r * 2, r * 2)
-    for (s in Beam.tail(start, sweep, head)) {
-        val p = sqrt(s.strength)
-        drawArc(glow, s.start, s.sweep, false, topLeft, box, alpha = 0.30f * p, style = Stroke(stroke * 2.4f))
-        drawArc(Color.White, s.start, s.sweep, false, topLeft, box, alpha = 0.85f * s.strength, style = Stroke(stroke * 0.55f))
-    }
-    val a = Math.toRadians(head.toDouble())
-    val hp = Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat())
-    val hr = stroke * 2.2f
-    drawCircle(
-        Brush.radialGradient(0f to Color.White.copy(alpha = 0.95f), 0.35f to glow.copy(alpha = 0.55f), 1f to Color.Transparent, center = hp, radius = hr),
-        hr, hp,
-    )
-}
-
-/**
  * リング: 時間が減るとグラデーションの弧が欠けていく。光のにじみ、目盛り、ゆっくり回る点線つき。
  * 光り方(fx)は流れる光・オーロラ・両方の 3 つ。
- * 流れる光: 動いている間は、残りの弧の上を光の筋が走る(Beam)。8BIT では光るブロックが 1 つずつ白く光って進む。
+ * 流れる光: 開始前・開始後ともに、残りの弧の上を光の筋が走る(Beam)。8BIT では光るブロックが 1 つずつ白く光って進む。
  * オーロラ: 弧のまわりに虹色のやわらかい光が息をするように広がる(AURORA だけのときは弧も虹色)。8BIT ではブロックが虹色に移り変わる。
  */
 @Composable
@@ -364,7 +340,7 @@ private fun Dial(
     fx: RingFx,
     frac: Float,
     done: Boolean,
-    running: Boolean,
+    reduced: Boolean,
     time: String,
     font: FontFamily,
     bootKey: Int,
@@ -377,28 +353,30 @@ private fun Dial(
 ) {
     // 文字の大きさはリングの大きさに合わせる(270dp が基準)
     val k = (dialSize / 270.dp).coerceIn(0.8f, 1.8f)
-    val inf = rememberInfiniteTransition(label = "dial")
-    val spin by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "spin")
-    val blink by inf.animateFloat(1f, 0.25f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "blink")
-    // 流れる光の進み具合(0→1 をくり返す)。動きを減らす設定なら光は止めて先端に置く
-    val beamPhase by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(Beam.LAP_MS, easing = LinearEasing)), label = "beam")
-    val ctx = LocalContext.current
-    val still = remember { Beam.reduceMotion(ctx) }
-    val beamOn = running && !done && fx.beam
-    // オーロラの色の回転と、光のふくらみ。動きを減らす設定なら止める
-    val auroraTurn by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(Aurora.TURN_MS, easing = LinearEasing)), label = "aurora")
-    val auroraBreath by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(Aurora.BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
-    val auroraOn = !done && fx.aurora
-    val shown by animateFloatAsState(frac, tween(250), label = "frac")
+    val inf = if (!reduced) rememberInfiniteTransition(label = "dial") else null
+    val spin = inf?.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "spin")
+    val blink = if (done) inf?.animateFloat(1f, 0.25f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "blink") else null
+    val layers = ringLayers(fx, done)
+    val motion = ringMotion(layers, reduced)
+    val shown by animateFloatAsState(frac, tween(if (reduced) 0 else 250), label = "frac")
     // ± で目盛りが 1 目盛り(6 度)ずつ回る。行きすぎて戻る、ダイヤルらしい動き
-    val tickRot by animateFloatAsState(knob * 6f, spring(dampingRatio = 0.35f, stiffness = 400f), label = "knob")
+    val tickRot by animateFloatAsState(knob * 6f, if (reduced) tween(0) else spring(dampingRatio = 0.35f, stiffness = 400f), label = "knob")
 
     val charge = remember { Animatable(1f) }   // スタート時、弧が 0 から満ちる
     val wave = remember { Animatable(0f) }     // スタート時の光の輪と火花
     val alarmWave = remember { Animatable(0f) } // 時間切れの光の輪と火花
     val pop = remember { Animatable(1f) }      // 数字の弾み
 
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            charge.snapTo(1f)
+            wave.snapTo(0f)
+            alarmWave.snapTo(0f)
+            pop.snapTo(1f)
+        }
+    }
     LaunchedEffect(bootKey) {
+        if (reduced) return@LaunchedEffect
         if (bootKey == 0) return@LaunchedEffect
         launch {
             charge.snapTo(0f)
@@ -413,11 +391,13 @@ private fun Dial(
         wave.snapTo(0f)
     }
     LaunchedEffect(nudgeKey) {
+        if (reduced) return@LaunchedEffect
         if (nudgeKey == 0) return@LaunchedEffect
         pop.snapTo(1.14f)
         pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
     }
     LaunchedEffect(alarmKey) {
+        if (reduced) return@LaunchedEffect
         if (alarmKey == 0) return@LaunchedEffect
         repeat(3) {
             alarmWave.snapTo(0f)
@@ -429,35 +409,23 @@ private fun Dial(
     Box(
         Modifier
             .size(dialSize)
+            .testTag("timerDial")
+            .semantics { stateDescription = fx.displayName }
             .clickable(enabled = ringing, interactionSource = remember { MutableInteractionSource() }, indication = null) { onTouch() },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
             val outer = size.minDimension / 2
+            if (outer <= 42.dp.toPx()) return@Canvas
             if (skin.bit) {
                 // 8BIT: 28 個の四角いブロックが、時間とともにひとつずつ消える
                 val n = 28
                 val q = 14.dp.toPx()
                 val r = outer - q
                 val lit = ceil(shown * charge.value * n - 1e-4f).toInt()
-                for (i in 0 until n) {
-                    val a = Math.toRadians(i * 360.0 / n - 90.0)
-                    val shift = if (still) 0f else floor(auroraTurn / 360f * n) / n
-                    val lin = if (auroraOn) Aurora.blockHue(i, n, shift) else lerp(skin.a1, skin.a2, i / (n - 1f))
-                    val col = if (i < lit) (if (done) skin.alert else lin) else skin.track
-                    drawRect(col, Offset(c.x + r * cos(a).toFloat() - q / 2, c.y + r * sin(a).toFloat() - q / 2), Size(q, q))
-                }
-                // 流れる光の 8BIT 版: 光っているブロックの上を、白いブロックがひとつずつ進む(すぐ後ろは半分の明るさ)
-                if (beamOn) {
-                    val h = if (still) lit - 1 else Beam.block(lit, beamPhase)
-                    for ((i, al) in listOf(h to 0.9f, h - 1 to 0.45f)) {
-                        if (i < 0) continue
-                        val a = Math.toRadians(i * 360.0 / n - 90.0)
-                        drawRect(Color.White.copy(alpha = al), Offset(c.x + r * cos(a).toFloat() - q / 2, c.y + r * sin(a).toFloat() - q / 2), Size(q, q))
-                    }
-                }
-                rotate((spin / 30f).toInt() * 30f, c) {
+                drawRingBlocks(skin, layers, c, r, q, lit.coerceIn(0, n), motion, done, n)
+                rotate(((spin?.value ?: 0f) / 30f).toInt() * 30f, c) {
                     drawCircle(
                         skin.a3.copy(alpha = 0.7f), r - q * 1.6f, c,
                         style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 8.dp.toPx()))),
@@ -484,37 +452,8 @@ private fun Dial(
                 drawGlassDisc(c, r - stroke - 14.dp.toPx(), skin, skin.a2)
                 drawCircle(skin.track, r, c, style = Stroke(stroke))
                 val sweep = 360f * shown * charge.value
-                val turn = if (still) 0f else auroraTurn
-                // オーロラ: 弧の外側に、虹色のやわらかい光を太く薄く重ねる
-                if (auroraOn && sweep > 0.3f) drawAurora(c, r + stroke * 0.3f, stroke, sweep, turn, if (still) 0.8f else auroraBreath)
-                if (fx == RingFx.AURORA && !done && sweep > 0.3f) {
-                    // オーロラだけのときは弧そのものも虹色にし、まんなかに白い細い芯を通す
-                    rotate(turn, c) {
-                        val rb = Brush.sweepGradient(Aurora.HUES, c)
-                        listOf(stroke * 2f to 0.22f, stroke to 1f).forEach { (w, al) ->
-                            drawArc(rb, -90f - turn, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = al, style = Stroke(w, cap = StrokeCap.Round))
-                        }
-                    }
-                    drawArc(Color.White, -90f, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), alpha = 0.55f, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
-                }
-                val brush: Brush = if (done) SolidColor(skin.alert) else Brush.linearGradient(listOf(skin.a1, skin.a2, skin.a3))
-                if (sweep > 0.3f && (fx != RingFx.AURORA || done)) {
-                    // 太く薄い弧を重ねて、ネオンの光のにじみにする
-                    listOf(stroke * 3f to 0.10f, stroke * 2f to 0.22f, stroke to 1f).forEach { (w, al) ->
-                        drawArc(
-                            brush = brush,
-                            startAngle = -90f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            topLeft = Offset(c.x - r, c.y - r),
-                            size = Size(r * 2, r * 2),
-                            alpha = if (done) al * blink else al,
-                            style = Stroke(w, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-                if (beamOn && sweep >= Beam.MIN_SWEEP) drawBeam(c, r, stroke, sweep, if (still) null else beamPhase, skin.a1)
-                rotate(spin, c) {
+                drawActiveRing(skin, fx, layers, c, r, stroke, sweep, motion, done, blink?.value ?: 1f)
+                rotate(spin?.value ?: 0f, c) {
                     drawCircle(
                         skin.a2.copy(alpha = 0.6f), r - stroke - 10.dp.toPx(), c,
                         style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 6.dp.toPx()))),
@@ -533,7 +472,7 @@ private fun Dial(
                         scaleX = pop.value
                         scaleY = pop.value
                     }
-                    .alpha(if (done) blink else 1f),
+                    .alpha(if (done) blink?.value ?: 1f else 1f),
                 style = TextStyle(
                     color = if (done) skin.alert else skin.ink,
                     fontSize = when {
@@ -550,7 +489,7 @@ private fun Dial(
             if (ringing) {
                 BasicText(
                     "タッチで停止",
-                    Modifier.padding(top = 8.dp).alpha(blink),
+                    Modifier.padding(top = 8.dp).alpha(blink?.value ?: 1f),
                     style = TextStyle(color = skin.alert, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = Shadow(skin.alert, Offset.Zero, 12f)),
                 )
             }
@@ -564,6 +503,7 @@ private fun Controls(
     skin: Skin,
     goLabel: String,
     running: Boolean,
+    reduced: Boolean,
     canMinus: Boolean,
     canPlus: Boolean,
     onMinus: () -> Unit,
@@ -588,11 +528,11 @@ private fun Controls(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NeonKey(skin, Modifier.width(64.dp), enabled = canMinus, buzzOffset = 0, sound = false, onClick = onMinus) { Label("−", pmInk, 26.sp) }
-            NeonKey(skin, Modifier.weight(1f), glow = skin.a2, fill = goFill, buzzOffset = 2300, onClick = onGo) { Label(goLabel, goInk, 16.sp, 3.sp) }
-            NeonKey(skin, Modifier.width(64.dp), enabled = canPlus, buzzOffset = 5200, sound = false, onClick = onPlus) { Label("+", pmInk, 26.sp) }
+            NeonKey(skin, Modifier.width(64.dp), enabled = canMinus, reduced = reduced, buzzOffset = 0, sound = false, onClick = onMinus) { Label("−", pmInk, 26.sp) }
+            NeonKey(skin, Modifier.weight(1f), glow = skin.a2, fill = goFill, reduced = reduced, buzzOffset = 2300, onClick = onGo) { Label(goLabel, goInk, 16.sp, 3.sp) }
+            NeonKey(skin, Modifier.width(64.dp), enabled = canPlus, reduced = reduced, buzzOffset = 5200, sound = false, onClick = onPlus) { Label("+", pmInk, 26.sp) }
         }
-        NeonKey(skin, Modifier.fillMaxWidth(), height = 50.dp, glow = skin.a3, buzzOffset = 4100, onClick = onReset) { Label("RESET", resetInk, 13.sp, 4.sp) }
+        NeonKey(skin, Modifier.fillMaxWidth(), height = 50.dp, glow = skin.a3, reduced = reduced, buzzOffset = 4100, onClick = onReset) { Label("RESET", resetInk, 13.sp, 4.sp) }
     }
 }
 
@@ -607,6 +547,7 @@ private fun NeonKey(
     modifier: Modifier,
     height: Dp = 60.dp,
     enabled: Boolean = true,
+    reduced: Boolean = false,
     glow: Color = skin.a1,
     fill: Brush? = null,
     buzzOffset: Int = 0,
@@ -616,9 +557,9 @@ private fun NeonKey(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) (if (skin.bit) 0.92f else 0.96f) else 1f, spring(dampingRatio = 0.4f, stiffness = 700f), label = "press")
-    val inf = rememberInfiniteTransition(label = "buzz")
-    val buzz by inf.animateFloat(
+    val scale by animateFloatAsState(if (pressed) (if (skin.bit) 0.92f else 0.96f) else 1f, if (reduced) tween(0) else spring(dampingRatio = 0.4f, stiffness = 700f), label = "press")
+    val inf = if (!reduced) rememberInfiniteTransition(label = "buzz") else null
+    val buzz = inf?.animateFloat(
         1f, 1f,
         infiniteRepeatable(
             keyframes {
@@ -675,7 +616,7 @@ private fun NeonKey(
                 alpha = when {
                     !enabled -> 0.3f
                     skin.bit -> 1f
-                    else -> buzz
+                    else -> buzz?.value ?: 1f
                 }
                 // 押すと沈む(8BIT は右下へずれる)
                 if (pressed) {

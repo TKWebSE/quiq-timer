@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,13 +72,15 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onRingFx: () -> Unit, onPi
     val scope = rememberCoroutineScope()
     val mono = TextStyle(fontFamily = FontFamily.Monospace)
     val ctx = LocalContext.current
+    val fx = RingFx.of(data.ringFx)
+    val reduced = rememberReducedRingMotion()
 
     Box(Modifier.neonBackground(skin), contentAlignment = Alignment.Center) {
         Column(
             Modifier.neonPanel(skin).fillMaxHeight().padding(horizontal = 18.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 見出し。「✦」を押すとリングの光り方(流れる光・オーロラ・両方)が、「◆」を押すとデザインが切り替わる
+            // 見出し。デザインとリング演出はそれぞれ独立して選ぶ。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText("SELECT TIME", Modifier.weight(1f), style = mono.copy(color = skin.soft, fontSize = 11.sp, letterSpacing = 3.sp), maxLines = 1)
                 val pill = RoundedCornerShape(50)
@@ -83,15 +88,30 @@ fun PickerScreen(data: TimerData, onSkin: () -> Unit, onRingFx: () -> Unit, onPi
                 val chip = if (skin.bit) Modifier else Modifier.glass(skin, pill, lift = 2f).clip(pill)
                 val chipStyle = mono.copy(color = chipInk, fontSize = 11.sp, letterSpacing = 2.sp, shadow = Shadow(skin.a1, Offset.Zero, 12f))
                 BasicText(
-                    "✦ ${RingFx.of(data.ringFx).label}",
-                    chip.clickable { Feedback.tap(ctx); onRingFx() }.padding(horizontal = 12.dp, vertical = 12.dp),
-                    style = chipStyle,
-                )
-                BasicText(
                     "◆ ${skin.name}",
                     chip.clickable { Feedback.tap(ctx); onSkin() }.padding(horizontal = 14.dp, vertical = 12.dp),
                     style = chipStyle,
                 )
+            }
+            val fxShape = if (skin.bit) RectangleShape else RoundedCornerShape(16.dp)
+            Row(
+                Modifier.fillMaxWidth()
+                    .then(if (skin.bit) Modifier.border(1.dp, skin.a1, fxShape) else Modifier.glass(skin, fxShape, lift = 2f))
+                    .clip(fxShape)
+                    .testTag("ringModeSelector")
+                    .semantics { stateDescription = fx.displayName }
+                    .clickable { Feedback.tap(ctx); onRingFx() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RingEffectPreview(skin, fx, reduced, Modifier.size(66.dp).testTag("ringModePreview"))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    BasicText("現在のリング演出", style = TextStyle(color = skin.ink, fontSize = 11.sp))
+                    BasicText(fx.displayName, Modifier.testTag("pickerRingMode"), style = TextStyle(color = if (skin.bit) skin.a1 else onGlass(skin.a1, skin), fontSize = 17.sp, fontWeight = FontWeight.Bold))
+                    BasicText(fx.detail + if (reduced) "（静止表示）" else "", style = TextStyle(color = skin.ink, fontSize = 11.sp))
+                }
+                BasicText("切替 ›", style = TextStyle(color = if (skin.bit) skin.a1 else onGlass(skin.a1, skin), fontSize = 13.sp, fontWeight = FontWeight.Bold))
             }
             // タブ
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,6 +211,7 @@ private fun TimeRow(skin: Skin, index: Int, minutes: Int, max: Int, current: Boo
                     else -> Modifier // ガラスの光る縁があるので、枠は描かない
                 },
             )
+            .testTag("timeRow${minutes}")
             .clickable(interactionSource = src, indication = null, onClick = onClick)
             .padding(start = 16.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
