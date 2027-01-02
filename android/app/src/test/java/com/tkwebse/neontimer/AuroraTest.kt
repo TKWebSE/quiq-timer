@@ -29,6 +29,25 @@ class AuroraTest {
     }
 
     @Test
+    fun previewAndTimerShareLayersIncludingIdleAndDone() {
+        assertEquals(RingLayers(true, false), ringLayers(RingFx.BEAM, false))
+        assertEquals(RingLayers(false, true), ringLayers(RingFx.AURORA, false))
+        assertEquals(RingLayers(true, true), ringLayers(RingFx.BOTH, false))
+        RingFx.entries.forEach { assertEquals(RingLayers(false, false), ringLayers(it, true)) }
+        assertEquals("流れる光", RingFx.BEAM.displayName)
+        assertEquals("オーロラ", RingFx.AURORA.displayName)
+        assertEquals("両方", RingFx.BOTH.displayName)
+    }
+
+    @Test
+    fun reductionOrBatterySaverStopsContinuousMotion() {
+        assertFalse(Beam.reducedMotion(1f, false))
+        assertTrue(Beam.reducedMotion(0f, false))
+        assertTrue(Beam.reducedMotion(1f, true))
+        assertTrue(Beam.reducedMotion(0f, true))
+    }
+
+    @Test
     fun haloGetsFainterOutward() {
         val w = Aurora.HALO.map { it.first }
         val al = Aurora.HALO.map { it.second }

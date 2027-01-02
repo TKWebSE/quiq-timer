@@ -8,10 +8,10 @@ import androidx.compose.ui.graphics.Color
  * - AURORA: オーロラ(参考動画の Voice から)。弧が虹色になり、まわりにやわらかい光が息をするように広がる
  * - BOTH: オーロラの光の上を、流れる光が走る
  */
-enum class RingFx(val label: String) {
-    BEAM("BEAM"),
-    AURORA("AURORA"),
-    BOTH("BOTH");
+enum class RingFx(val label: String, val displayName: String, val detail: String) {
+    BEAM("BEAM", "流れる光", "リング上を白い光が流れる"),
+    AURORA("AURORA", "オーロラ", "虹色の弧とやわらかな光"),
+    BOTH("BOTH", "両方", "虹色の光と流れる光");
 
     val beam get() = this != AURORA
     val aurora get() = this != BEAM

@@ -1,6 +1,6 @@
-# Android アプリ（Neon Timer）の APK を GitHub 上でビルドする。
-# - PR・手動実行: Actions の「Artifacts」に neon-timer-apk として置く
-# - main への push: Releases の「最新ビルド」(apk-latest) に APK を置き直す（スマホから直接ダウンロードできる）
+# 公開ソースの検証専用。PRにはdebug試験用APKのみ。
+# main / 手動実行はソース検証のみ。正式署名・本人限定配布は非公開の配布経路で行う。
+# 既存のReleasesやapk-latestは変更しない。
 name: Build APK
 
 on:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -22,6 +22,8 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # AGP 8.5 は JDK 17 が必要
       - uses: actions/setup-java@v4
@@ -32,80 +34,94 @@ jobs:
       # Gradle 本体と依存ライブラリをキャッシュして 2 回目以降を速くする
       - uses: gradle/actions/setup-gradle@v4
 
-      # 固定のリリース鍵が登録されていれば、その鍵で署名したリリース版を作る。
-      # 無いときは従来どおりデバッグ版(ビルドごとに鍵が変わる)を作り、リリース版の組み立てだけを使い捨ての鍵で試す。
-      - name: Release key
-        id: key
-        env:
-          NEON_KEYSTORE_BASE64: ${{ secrets.NEON_KEYSTORE_BASE64 }}
+      - name: Version code
+        id: version
         run: |
-          if [ -n "$NEON_KEYSTORE_BASE64" ]; then
-            printf '%s' "$NEON_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=release-key-missing::リリース鍵が未登録のため、デバッグ版を作ります"
-          fi
+          bash scripts/test-version-code.sh
+          bash scripts/test-release-policy.sh
+          code="$(bash scripts/version-code.sh "$GITHUB_RUN_NUMBER")"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
-      - name: Unit tests and APK
+      # PRs never read the formal release credentials or publish a release.
+      - name: PR debug tests and APK
+        if: github.event_name == 'pull_request'
         env:
-          VERSION_CODE: ${{ github.run_number }}
-          HAS_KEY: ${{ steps.key.outputs.present }}
-          NEON_KEYSTORE_PASSWORD: ${{ secrets.NEON_KEYSTORE_PASSWORD }}
-          NEON_KEY_ALIAS: ${{ secrets.NEON_KEY_ALIAS }}
-          NEON_KEY_PASSWORD: ${{ secrets.NEON_KEY_PASSWORD }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           chmod +x gradlew
-          if [ "$HAS_KEY" = "true" ]; then
-            NEON_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon testDebugUnitTest assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk neon-timer.apk
-          else
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
-            # リリース版の組み立てが通るかだけを、使い捨ての鍵で確かめる(成果物には使わない)
-            export TRIAL_PASS="$(openssl rand -hex 16)"
-            keytool -genkeypair -keystore "$RUNNER_TEMP/trial.jks" -storetype PKCS12 -alias trial -keyalg RSA -keysize 2048 \
-              -validity 1 -dname "CN=trial" -storepass:env TRIAL_PASS -keypass:env TRIAL_PASS >/dev/null
-            NEON_KEYSTORE_FILE="$RUNNER_TEMP/trial.jks" NEON_KEYSTORE_PASSWORD="$TRIAL_PASS" NEON_KEY_ALIAS=trial \
-              NEON_KEY_PASSWORD="$TRIAL_PASS" ./gradlew --no-daemon assembleRelease
-            rm -f "$RUNNER_TEMP/trial.jks"
-          fi
-          rm -f "$RUNNER_TEMP/release.jks"
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
 
-      # 署名鍵が「最新ビルド」(apk-latest)と同じか確かめる。違うと、入っているアプリに上書きできない
-      - name: Check signing key
+      - name: Source verification
+        if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256 digest' | awk '{print $NF}'; }
-          new=$(cert neon-timer.apk)
-          debuggable=$("$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer manifest debuggable neon-timer.apk || echo unknown)
-          echo "::notice title=debuggable::$debuggable"
-          echo "::notice title=signing-key-this-build::$new"
-          if gh release download apk-latest -R "$GITHUB_REPOSITORY" -p neon-timer.apk -O prev.apk; then
-            old=$(cert prev.apk)
-            echo "::notice title=signing-key-apk-latest::$old"
-            if [ "$new" = "$old" ]; then
-              echo "::notice title=signing-key-same::apk-latest と同じ鍵"
-            else
-              echo "::warning title=signing-key-differs::apk-latest と署名鍵が違う(上書きインストールできない)"
-            fi
-          fi
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
         with:
           name: neon-timer-apk
           path: android/neon-timer.apk
 
-      # main のときだけ、Releases の「最新ビルド」を作り直す
-      - name: Publish latest build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+  # Disposable Android emulator: separate debug-only job, no production signing secrets.
+  ring-ui:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare isolated Android emulator
         run: |
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest neon-timer.apk \
-            --title "Neon Timer 最新ビルド" \
-            --notes "main の最新コードから自動でビルドした APK です（${GITHUB_SHA::7}）。スマホでダウンロードしてインストールしてください。" \
-            --prerelease --target "$GITHUB_SHA"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          command -v adb
+          export ANDROID_USER_HOME="$RUNNER_TEMP/neon-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n neon-ui -p "$ANDROID_AVD_HOME/neon-ui.avd" -k "system-images;android-34;google_apis;x86_64" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx neon-ui
+          test -f "$ANDROID_AVD_HOME/neon-ui.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd neon-ui -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'if [ -f "$RUNNER_TEMP/emulator.log" ]; then tail -80 "$RUNNER_TEMP/emulator.log"; fi' ERR
+          emulator_pid=$!
+          sleep 3
+          kill -0 "$emulator_pid"
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+      - name: Android ring UI regression
+        run: |
+          chmod +x gradlew
+          adb shell settings put global animator_duration_scale 0
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest installDebug installDebugAndroidTest
+          adb shell pm grant com.tkwebse.neontimer android.permission.POST_NOTIFICATIONS
+          # Gradle connectedDebugAndroidTest uninstalls the app and its screenshots.
+          # Keep the isolated apps installed until screenshot retrieval, assert runner success.
+          adb shell am instrument -w -r com.tkwebse.neontimer.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/neon-ui-test.log"
+          grep -F 'OK (1 test)' "$RUNNER_TEMP/neon-ui-test.log"
+          mkdir -p ring-ui
+          adb pull /sdcard/Android/data/com.tkwebse.neontimer/files/. ring-ui/
+          test "$(find ring-ui -maxdepth 1 -name '*.png' | wc -l)" -eq 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neon-ring-ui-screenshots
+          path: android/ring-ui/*.png
+          if-no-files-found: error

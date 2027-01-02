@@ -2,6 +2,7 @@ package com.tkwebse.neontimer
 
 import android.content.Context
 import android.provider.Settings
+import android.os.PowerManager
 import kotlin.math.floor
 
 /**
@@ -52,5 +53,11 @@ object Beam {
 
     /** 端末の「アニメーションを削除」(動きを減らす設定)がオンなら true。光は止めて先端に置く */
     fun reduceMotion(ctx: Context): Boolean =
-        Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        reducedMotion(
+            Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f),
+            ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true,
+        )
+
+    internal fun reducedMotion(animationScale: Float, powerSave: Boolean): Boolean =
+        animationScale <= 0f || powerSave
 }
