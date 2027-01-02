@@ -1,6 +1,6 @@
-# Android アプリ（Neon Timer）の APK を GitHub 上でビルドする。
-# - PR・手動実行: Actions の「Artifacts」に neon-timer-apk として置く
-# - main への push: Releases の「最新ビルド」(apk-latest) に APK を置き直す（スマホから直接ダウンロードできる）
+# 公開ソースの検証専用。PRにはdebug試験用APKのみ。
+# main / 手動実行はソース検証のみ。正式署名・本人限定配布は非公開の配布経路で行う。
+# 既存のReleasesやapk-latestは変更しない。
 name: Build APK
 
 on:
@@ -12,20 +12,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Serialize official publications; never cancel an active release halfway.
-    concurrency:
-      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'neon-timer-official-release' || format('neon-timer-build-{0}', github.run_id) }}
-      cancel-in-progress: false
     defaults:
       run:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # AGP 8.5 は JDK 17 が必要
       - uses: actions/setup-java@v4
@@ -44,26 +42,6 @@ jobs:
           code="$(bash scripts/version-code.sh "$GITHUB_RUN_NUMBER")"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
-      # 固定のリリース鍵が登録されていれば、その鍵で署名したリリース版を作る。
-      # 無いときは従来どおりデバッグ版(ビルドごとに鍵が変わる)を作り、リリース版の組み立てだけを使い捨ての鍵で試す。
-      - name: Release key
-        if: github.event_name != 'pull_request'
-        id: key
-        env:
-          NEON_KEYSTORE_BASE64: ${{ secrets.NEON_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$NEON_KEYSTORE_BASE64" ]; then
-            printf '%s' "$NEON_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-              echo "::error::正式版の署名鍵が未登録です。既存配布版を変更しません。"
-              exit 1
-            fi
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=release-key-missing::リリース鍵が未登録のため、デバッグ版を作ります"
-          fi
-
       # PRs never read the formal release credentials or publish a release.
       - name: PR debug tests and APK
         if: github.event_name == 'pull_request'
@@ -74,99 +52,19 @@ jobs:
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
 
-      - name: Unit tests and APK
+      - name: Source verification
         if: github.event_name != 'pull_request'
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
-          HAS_KEY: ${{ steps.key.outputs.present }}
-          NEON_KEYSTORE_PASSWORD: ${{ secrets.NEON_KEYSTORE_PASSWORD }}
-          NEON_KEY_ALIAS: ${{ secrets.NEON_KEY_ALIAS }}
-          NEON_KEY_PASSWORD: ${{ secrets.NEON_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          if [ "$HAS_KEY" = "true" ]; then
-            NEON_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon testDebugUnitTest assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk neon-timer.apk
-          else
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk neon-timer.apk
-            # リリース版の組み立てが通るかだけを、使い捨ての鍵で確かめる(成果物には使わない)
-            export TRIAL_PASS="$(openssl rand -hex 16)"
-            keytool -genkeypair -keystore "$RUNNER_TEMP/trial.jks" -storetype PKCS12 -alias trial -keyalg RSA -keysize 2048 \
-              -validity 1 -dname "CN=trial" -storepass:env TRIAL_PASS -keypass:env TRIAL_PASS >/dev/null
-            NEON_KEYSTORE_FILE="$RUNNER_TEMP/trial.jks" NEON_KEYSTORE_PASSWORD="$TRIAL_PASS" NEON_KEY_ALIAS=trial \
-              NEON_KEY_PASSWORD="$TRIAL_PASS" ./gradlew --no-daemon assembleRelease
-            rm -f "$RUNNER_TEMP/trial.jks"
-          fi
-          rm -f "$RUNNER_TEMP/release.jks"
-
-      # 署名鍵が「最新ビルド」(apk-latest)と同じか確かめる。違うと、入っているアプリに上書きできない
-      - name: Check signing key
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256 digest' | awk '{print $NF}'; }
-          new=$(cert neon-timer.apk)
-          debuggable=$("$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer manifest debuggable neon-timer.apk || echo unknown)
-          echo "::notice title=debuggable::$debuggable"
-          echo "::notice title=signing-key-this-build::$new"
-          if gh release download apk-latest -R "$GITHUB_REPOSITORY" -p neon-timer.apk -O prev.apk; then
-            old=$(cert prev.apk)
-            echo "::notice title=signing-key-apk-latest::$old"
-            if [ "$new" = "$old" ]; then
-              echo "::notice title=signing-key-same::apk-latest と同じ鍵"
-            else
-              echo "::warning title=signing-key-differs::apk-latest と署名鍵が違う(上書きインストールできない)"
-            fi
-          fi
-
-      # Fail closed for the official release; verify both candidate and existing stable APK.
-      - name: Verify official release candidate
-        id: official
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.code }}
-        run: |
-          set -euo pipefail
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          check_apk() {
-            local apk="$1" expected="$2" cert pkg dbg code verified
-            verified=$("$BT/apksigner" verify --print-certs "$apk") || return 1
-            cert=$(printf '%s\n' "$verified" | awk '/^Signer #[0-9]+ certificate SHA-256 digest: / {print $NF}') || return 1
-            pkg=$("$ANALYZER" manifest application-id "$apk") || return 1
-            dbg=$("$ANALYZER" manifest debuggable "$apk") || return 1
-            code=$("$ANALYZER" manifest version-code "$apk") || return 1
-            bash scripts/release-policy.sh validate "$pkg" "$dbg" "$cert" "$code" "$expected" >&2 || return 1
-            printf '%s\n' "$code"
-          }
-          new_code=$(check_apk neon-timer.apk "$EXPECTED_VERSION_CODE")
-          gh release download apk-latest -R "$GITHUB_REPOSITORY" -p neon-timer.apk -O prev.apk
-          old_code=$(check_apk prev.apk '')
-          new_hash=$(sha256sum neon-timer.apk | awk '{print $1}')
-          old_hash=$(sha256sum prev.apk | awk '{print $1}')
-          decision=$(bash scripts/release-policy.sh compare "$old_code" "$new_code" "$old_hash" "$new_hash")
-          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
         with:
           name: neon-timer-apk
           path: android/neon-timer.apk
-
-      # main のときだけ、Releases の「最新ビルド」を作り直す
-      - name: Publish latest build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.official.outputs.decision == 'publish'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest neon-timer.apk \
-            --title "Neon Timer 最新ビルド" \
-            --notes "main の最新コードから自動でビルドした APK です（${GITHUB_SHA::7}）。スマホでダウンロードしてインストールしてください。" \
-            --prerelease --target "$GITHUB_SHA"
 
 
   # Disposable Android emulator: separate debug-only job, no production signing secrets.
@@ -180,6 +78,8 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
