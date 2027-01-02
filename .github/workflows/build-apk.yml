@@ -32,6 +32,13 @@ jobs:
       # Gradle 本体と依存ライブラリをキャッシュして 2 回目以降を速くする
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Version code
+        id: version
+        run: |
+          bash scripts/test-version-code.sh
+          code="$(bash scripts/version-code.sh "$GITHUB_RUN_NUMBER")"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
       # 固定のリリース鍵が登録されていれば、その鍵で署名したリリース版を作る。
       # 無いときは従来どおりデバッグ版(ビルドごとに鍵が変わる)を作り、リリース版の組み立てだけを使い捨ての鍵で試す。
       - name: Release key
@@ -52,7 +59,7 @@ jobs:
       - name: PR debug tests and APK
         if: github.event_name == 'pull_request'
         env:
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
@@ -61,7 +68,7 @@ jobs:
       - name: Unit tests and APK
         if: github.event_name != 'pull_request'
         env:
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
           HAS_KEY: ${{ steps.key.outputs.present }}
           NEON_KEYSTORE_PASSWORD: ${{ secrets.NEON_KEYSTORE_PASSWORD }}
           NEON_KEY_ALIAS: ${{ secrets.NEON_KEY_ALIAS }}
@@ -144,9 +151,9 @@ jobs:
         run: |
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-          sdkmanager "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd -n neon-ui -k "system-images;android-34;google_apis;x86_64" --force
-          emulator -avd neon-ui -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-34;google_apis;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n neon-ui -k "system-images;android-34;google_apis;x86_64" --force
+          "$ANDROID_HOME/emulator/emulator" -avd neon-ui -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
